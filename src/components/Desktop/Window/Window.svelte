@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { getApp, registry } from '🍎/state/registry.svelte';
+	import { getApp, registry, screenSelection } from '🍎/state/registry.svelte';
 	import { MODES, modeOf } from '🍎/lib/site-apps/registry';
 	import type { FrameState } from '🍎/lib/site-apps/frame';
 	import {
@@ -9,6 +9,8 @@
 	import type { AppID } from '🍎/state/apps.svelte';
 	import SiteWindow from '../../apps/Site/SiteWindow.svelte';
 	import Settings from '../../apps/Settings/Settings.svelte';
+	import Screen from '../../apps/Screen/Screen.svelte';
+	import { connection } from '🍎/state/connection.svelte';
 	import TrafficLights from './TrafficLights.svelte';
 	import { fitRect, initialRect, moveRect, placedRect, rectStyle, resizeRect, snapAt } from './geometry';
 	import type { Edge, Point, Rect } from './geometry';
@@ -163,6 +165,12 @@
 			{#await import('../../apps/WallpaperApp/WallpaperSelectorApp.svelte') then { default: WallpaperSelector }}
 				<WallpaperSelector />
 			{/await}
+		{:else if appId === 'screen' && screenSelection.machine && !hidden && connection.status === 'ready'}
+			{#key screenSelection.machine.id}
+				<Screen machine={screenSelection.machine.id} name={screenSelection.machine.name} />
+			{/key}
+		{:else if appId === 'screen' && !hidden}
+			<p class="screen-sign-in">Подключение потеряно. Проверьте вход.</p>
 		{:else if appId === 'settings'}
 			<Settings />
 		{/if}
@@ -176,6 +184,7 @@
 </section>
 
 <style>
+	.screen-sign-in { padding: 12px; }
 	.window {
 		position: absolute;
 		display: flex;

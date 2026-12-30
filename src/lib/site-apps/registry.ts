@@ -6,7 +6,7 @@ export type SiteApp = Page & { mode: Mode };
 export type Sites = Record<string, SiteApp>;
 
 const builtinIds = ['browser', 'terminal', 'wallpapers', 'settings'] as const;
-export type BuiltinID = (typeof builtinIds)[number];
+export type BuiltinID = (typeof builtinIds)[number] | 'screen';
 export type AppID = BuiltinID | `site:${string}`;
 
 const makeURL = (text: string, base?: string) => {

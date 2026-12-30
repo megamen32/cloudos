@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { openWindow } from '🍎/state/apps.svelte';
-	import { registry } from '🍎/state/registry.svelte';
+	import { registry, screenSelection } from '🍎/state/registry.svelte';
 	import DockItem from './DockItem.svelte';
 
 	let editing = $state(false);
@@ -11,6 +11,7 @@
 		{#each registry.order as appId, index (appId)}
 			<DockItem {appId} {editing} left={index > 0} right={index < registry.order.length - 1} />
 		{/each}
+		{#if screenSelection.machine}<DockItem appId="screen" editing={false} left={false} right={false} />{/if}
 	</div>
 	<div class="commands">
 		<button type="button" class="add" onclick={() => openWindow('browser')} aria-label="Добавить сайт">
