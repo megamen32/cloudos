@@ -114,7 +114,7 @@
 </script>
 
 <section class="browser">
-	<header class="titlebar app-window-drag-handle">
+	<header class="titlebar">
 		<div class="nav">
 			<button onclick={() => void go()} disabled={!connector || loading} aria-label="Reload">⟳</button>
 		</div>

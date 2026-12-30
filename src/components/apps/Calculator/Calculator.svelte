@@ -8,8 +8,6 @@
 </script>
 
 <section class="container">
-	<header class="app-window-drag-handle"></header>
-
 	<section class="show-area">0</section>
 
 	<section class="buttons-container">
@@ -60,7 +58,7 @@
 		border-radius: inherit;
 
 		display: grid;
-		grid-template-rows: auto auto 1fr;
+		grid-template-rows: auto 1fr;
 
 		font-family: var(--system-font-family) !important;
 	}
@@ -114,10 +112,5 @@
 		overflow: auto;
 
 		padding: 0.5rem 1rem;
-	}
-
-	:global(.tl-container.calculator) {
-		top: 0.7rem;
-		left: 0.7rem;
 	}
 </style>

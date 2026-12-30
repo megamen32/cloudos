@@ -1,7 +1,6 @@
 /// <reference types="svelte" />
 /// <reference types="vite/client" />
 /// <reference types="unplugin-icons/types/svelte" />
-/// <reference types="@neodrag/svelte/globals" />
 
 type ObjectKeys<Obj> = Obj extends object
 	? (keyof Obj)[]

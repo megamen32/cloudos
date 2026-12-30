@@ -1,88 +1,51 @@
 <script lang="ts">
-	import CloseIcon from '🍎/components/SVG/traffic-lights/CloseSVG.svelte';
-	import GreenLight from '🍎/components/SVG/traffic-lights/GreenLight.svelte';
-	import MinimizeSvg from '🍎/components/SVG/traffic-lights/MinimizeSVG.svelte';
-	import { apps_config } from '🍎/configs/apps/apps-config.ts';
-	import { apps, type AppID } from '🍎/state/apps.svelte.ts';
-
-	const {
-		app_id,
-		on_close_app,
-		on_maximize_click,
-	}: { app_id: AppID; on_close_app: () => void; on_maximize_click: () => void } = $props();
+	const { compact, maximized, onclose, onminimize, onmaximize }: {
+		compact: boolean; maximized: boolean;
+		onclose: () => void; onminimize: () => void; onmaximize: () => void;
+	} = $props();
 </script>
 
-<div class="container" class:unfocused={apps.active !== app_id}>
-	<button class="close-light" onclick={on_close_app}> <CloseIcon /> </button>
-	<button class="minimize-light"> <MinimizeSvg /> </button>
-	<button class="stretch-light" onclick={on_maximize_click}>
-		<GreenLight expandable={apps_config[app_id].expandable} />
+<div class="lights">
+	<button type="button" aria-label="Закрыть" title="Закрыть" onclick={onclose} class="close">
+		<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 3 6 6m0-6L3 9" /></svg>
 	</button>
+	<button type="button" aria-label="Свернуть" title="Свернуть" onclick={onminimize} class="minimize">
+		<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" /></svg>
+	</button>
+	{#if !compact}
+		{@const label = maximized ? 'Обычный размер' : 'Развернуть'}
+		<button type="button" aria-label={label} title={label} onclick={onmaximize} class="maximize">
+			<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8V3h5M4 9h5V4" /></svg>
+		</button>
+	{/if}
 </div>
 
 <style>
-	.container {
-		--button-size: 0.8rem;
-
-		/* // pointer-events: none; */
-
-		display: grid;
-		grid-template-columns: repeat(3, var(--button-size));
-		align-items: center;
-		gap: 0.6rem;
-
-		height: 100%;
-
-		&.unfocused button {
-			--bgcolor: #b6b6b7;
-			--border-color: hsla(var(--system-color-dark-hsl), 0.5);
-		}
-
-		:global(svg) {
-			opacity: 0;
-		}
-
-		&:hover {
-			button {
-				transform: scale(1.2);
-			}
-
-			:global(svg) {
-				opacity: 1;
-			}
-		}
-	}
-
-	button {
-		height: var(--button-size);
-		width: var(--button-size);
-
-		/* // pointer-events: initial; */
-
+	.lights { display: flex; align-items: center; }
+	button { width: 26px; height: 30px; border-radius: 6px; cursor: pointer; }
+	button::before {
+		content: '';
+		position: absolute;
+		width: 13px;
+		height: 13px;
 		border-radius: 50%;
-
-		background-color: var(--bgcolor);
-		box-shadow: 0 0 0 0.5px var(--border-color);
-
-		transition: transform 100ms ease-in;
+		background: var(--fill);
+		box-shadow: inset 0 0 0 1px #0002;
 	}
-
-	.close-light {
-		--bgcolor: #ff5f56;
-		--border-color: #e0443e;
+	.close { --fill: #ff605a; }
+	.minimize { --fill: #ffbe38; }
+	.maximize { --fill: #32cb56; }
+	svg {
+		position: relative;
+		width: 9px;
+		height: 9px;
+		stroke: #211b1b;
+		stroke-width: 1.6;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		fill: none;
+		opacity: 0;
+		pointer-events: none;
 	}
-
-	.stretch-light {
-		--bgcolor: #27c93f;
-		--border-color: #1aab29;
-
-		:global(svg) {
-			transform: rotate(90deg);
-		}
-	}
-
-	.minimize-light {
-		--bgcolor: #ffbd2e;
-		--border-color: #dea123;
-	}
+	.lights:hover svg, button:focus-visible svg { opacity: 1; }
 </style>

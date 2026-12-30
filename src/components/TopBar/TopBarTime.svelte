@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { format } from 'date-fns';
 	import { create_interval } from '🍎/state/interval.svelte';
 
 	const time = create_interval(1000);
+	const date = $derived(new Date(time.value));
+	const clock = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' });
 </script>
 
-<div style:margin="0 0.5rem">
-	{format(time.value, 'EEE MMM dd')}&nbsp; {format(time.value, 'h:mm aa')}
-</div>
+<time datetime={date.toISOString()}>{clock.format(date)}</time>

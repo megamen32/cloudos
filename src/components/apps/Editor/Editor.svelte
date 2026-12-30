@@ -109,8 +109,7 @@
 </script>
 
 <section class="editor" class:dragging={is_being_dragged}>
-	<header class="titlebar app-window-drag-handle">
-		<span class="title">Editor</span>
+	<header class="titlebar">
 		<button class="tb" onclick={() => void open_file()} disabled={!selected || working}>Open</button>
 		<button class="tb save" class:dirty onclick={() => void save_file()} disabled={!selected || working || !loaded_path}>
 			Save{dirty ? ' •' : ''}
@@ -175,12 +174,6 @@
 		background-color: hsla(0, 0%, 92%, 0.7);
 		border-bottom: 0.2px solid #0002;
 		color: #1d1d1f;
-	}
-
-	.title {
-		font-size: 0.82rem;
-		font-weight: 600;
-		flex: none;
 	}
 
 	.tb {

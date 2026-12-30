@@ -4,12 +4,10 @@
 	import DarkMode from '~icons/gg/dark-mode';
 	import CheckedIcon from '~icons/ic/outline-check';
 	import TransitionMaskedIcon from '~icons/mdi/transition-masked';
-	import NotchIcon from '~icons/pepicons/smartphone-notch';
 
 	import { colors } from '🍎/configs/theme/colors.config';
 	import { wallpapers_config } from '🍎/configs/wallpapers/wallpaper.config';
-	import { apps } from '🍎/state/apps.svelte.ts';
-	import { should_show_notch } from '🍎/state/menubar.svelte';
+	import { openWindow } from '🍎/state/apps.svelte.ts';
 	import { preferences } from '🍎/state/preferences.svelte.ts';
 
 	import ActionCenterSurface from './ActionCenterSurface.svelte';
@@ -21,17 +19,12 @@
 		preferences.theme.scheme = preferences.theme.scheme === 'light' ? 'dark' : 'light';
 	}
 
-	function toggleNotch() {
-		should_show_notch.value = !should_show_notch.value;
-	}
-
 	function toggleMotionPreference() {
 		preferences.reduced_motion = !preferences.reduced_motion;
 	}
 
 	function openWallpapersApp() {
-		apps.open.wallpapers = true;
-		apps.active = 'wallpapers';
+		openWindow('wallpapers');
 	}
 
 	onMount(() => containerEl?.focus());
@@ -55,7 +48,7 @@
 			<span class="toggle-icon" class:filled={preferences.theme.scheme === 'dark'}>
 				<DarkMode />
 			</span>
-			Dark mode
+			Тёмная тема
 		</ActionCenterTile>
 	</ActionCenterSurface>
 
@@ -69,7 +62,7 @@
 			<span class="toggle-icon" class:filled={!preferences.reduced_motion}>
 				<TransitionMaskedIcon />
 			</span>
-			Animations
+			Анимация
 		</ActionCenterTile>
 	</ActionCenterSurface>
 
@@ -81,7 +74,7 @@
 	>
 		<ActionCenterTile grid={[1, 1]} role="region">
 			<div class="color-picker">
-				<p>System Color</p>
+				<p>Цвет интерфейса</p>
 				<div class="color-palette">
 					{#each Object.keys(colors) as colorID}
 						{@const { contrastHsl, hsl } = colors[colorID][preferences.theme.scheme]}
@@ -122,21 +115,6 @@
 		</ActionCenterTile>
 	</ActionCenterSurface>
 
-	<ActionCenterSurface
-		grid={[
-			[1, 12],
-			[8, 2],
-		]}
-	>
-		<ActionCenterTile grid={[1, 1]} onclick={toggleNotch}>
-			<div class="notch-tile">
-				<span class="toggle-icon" class:filled={should_show_notch.value}>
-					<NotchIcon />
-				</span>
-				Notch
-			</div>
-		</ActionCenterTile>
-	</ActionCenterSurface>
 </section>
 
 <style>
@@ -295,14 +273,4 @@
 		}
 	}
 
-	.notch-tile {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-
-		padding: 0 0.6rem;
-
-		width: 100%;
-		height: 100%;
-	}
 </style>
