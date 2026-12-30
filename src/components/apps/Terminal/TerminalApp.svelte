@@ -141,7 +141,7 @@
 			</nav>
 			<button class="tool" aria-label="Обновить список" title="Обновить список" disabled={listing} onclick={loadComputers}>↻</button>
 		{/if}
-		<a class="tool" href={page ?? asset('')}>{page ? 'Страница' : 'На стол'}</a>
+		<a class="tool" href={page ?? asset('')}>{page ? 'Открыть отдельно' : 'На стол'}</a>
 	</div>
 	{#if connection.status === 'ready' && selected}
 		{#key selected.id}
@@ -220,7 +220,7 @@
 	button, .tool { min-height: 34px; padding: 0 10px; white-space: nowrap; border-radius: 6px; cursor: pointer; }
 	nav button[aria-pressed='true'], button:hover, .tool:hover { background: var(--line); }
 	button:disabled { opacity: .55; cursor: default; }
-	.tool { flex: none; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+	.tool { flex: none; margin-left: auto; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 	.output { flex: 1; min-height: 0; min-width: 0; margin: 8px; overflow: hidden; }
 	.notice { margin: 0; padding: 4px 8px; font-size: 13px; overflow-wrap: anywhere; }
 	form { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 4px 6px; }

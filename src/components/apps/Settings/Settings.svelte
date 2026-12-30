@@ -107,7 +107,7 @@
 				type="url" autocomplete="off" spellcheck="false" />
 			<button>Сохранить</button>
 		</div>
-		<p>Адрес скрипта с <code>?project=…</code>. Укажите только доверенный адрес.</p>
+		<details><summary>Подробнее</summary><p>Адрес скрипта с <code>?project=…</code>. Укажите только доверенный адрес.</p></details>
 		{#if assistantMessage}<p role="status">{assistantMessage}</p>{/if}
 	</form>
 
@@ -142,8 +142,9 @@
 	.app { display: flex; align-items: center; width: 100%; gap: 8px; }
 	.pick { display: flex; align-items: center; gap: 5px; min-width: 7.2em; }
 	.app input[type='url'] { flex: 1; }
-	input, select, button { min-height: 34px; min-width: 0; border: 1px solid var(--window-line); border-radius: 6px; padding: 4px 8px; }
+	input, select, button { color: var(--system-color-dark); background: var(--window-surface); color-scheme: light; min-height: 34px; min-width: 0; border: 1px solid var(--window-line); border-radius: 6px; padding: 4px 8px; }
 	input { flex: 1; }
 	input[type='checkbox'] { min-height: 0; flex: none; width: 15px; height: 15px; margin: 0; padding: 0; }
 	button { background: var(--window-bar); cursor: pointer; }
+	:global(body.dark) input, :global(body.dark) select { color-scheme: dark; }
 </style>

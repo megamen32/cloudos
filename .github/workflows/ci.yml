@@ -9,7 +9,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -17,12 +17,22 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Unit tables of the pure decisions
-        run: node --experimental-strip-types --test src/lib/assistant/*.test.ts src/lib/bezhands/*.test.ts src/lib/site-apps/*.test.ts src/lib/terminal/*.test.ts
+        run: node --experimental-strip-types --test src/lib/assistant/*.test.ts src/lib/bezhands/*.test.ts src/lib/site-apps/*.test.ts src/lib/terminal/*.test.ts src/lib/defaults.test.ts
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build
-      - name: The whole build stays under 2 MB
-        run: test "$(du -sk dist | cut -f1)" -lt 2048
+      - name: Install WebKit for visual checks
+        run: pnpm exec playwright install --with-deps webkit
+      - name: Capture desktop layouts in WebKit
+        run: |
+          pnpm exec vite preview --host 127.0.0.1 &
+          for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/cloudos/ >/dev/null && break; sleep 1; done
+          node tests/webkit-screenshots.mjs
       - name: Keep the build so that it can be opened in a real browser
         uses: actions/upload-artifact@v4
         with: { name: dist, path: dist, retention-days: 5 }
+      - name: Keep WebKit screenshots
+        uses: actions/upload-artifact@v4
+        with: { name: webkit-screenshots, path: artifacts/webkit, retention-days: 5 }
+      - name: The whole build stays under 2 MB
+        run: test "$(du -sk dist | cut -f1)" -lt 2048

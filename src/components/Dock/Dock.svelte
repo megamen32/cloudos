@@ -32,8 +32,9 @@
 <style>
 	.dock-container { min-width: 0; padding: 8px; display: flex; justify-content: center; }
 	.dock { display: flex; align-items: flex-end; gap: 7px; width: max-content; max-width: 100%; min-width: 0; padding: 5px 8px; border-radius: 18px; background: hsla(var(--system-color-light-hsl), .68); color: var(--system-color-dark); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px hsla(var(--system-color-dark-hsl), .15), 0 8px 24px #0003; }
-	.apps { display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-inline: contain; }
+	.apps { display: flex; flex: 0 1 auto; align-items: flex-end; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 2px 3px; overscroll-behavior-inline: contain; }
 	.apps::-webkit-scrollbar { display: none; }
+	.apps :global([data-dock-app]) { flex: 0 0 auto; }
 	.divider { align-self: stretch; width: 1px; min-height: 48px; margin: 0 2px; background: hsla(var(--system-color-dark-hsl), .22); }
 	.add { flex: 0 0 66px; display: grid; justify-items: center; align-content: end; gap: 1px; min-height: 62px; padding: 3px 0 9px; border-radius: 8px; font-size: 11px; cursor: pointer; }
 	@media (max-width: 760px) { .dock-container { padding: 4px 6px max(4px, env(safe-area-inset-bottom)); } .dock { width: 100%; border-radius: 12px; gap: 5px; } .apps { flex: 1 1 auto; } .add { flex-basis: 62px; } }

@@ -34,6 +34,19 @@ pnpm build    # dist/
 2. Нажми «Добавить сайт» в Dock, открой сайт и выбери «Закрепить в Dock». Режим открытого окна выбирается в заголовке: Local, DOM или Экран. Значки сохраняются после обновления. Кнопка со стрелками в Dock открывает команды перестановки и удаления.
 3. Для порта на машине введи `:8080` вместо адреса или нажми «Открыть порт». Выбери подключённую машину. BezHands выдаст закрытую ссылку через `expose_service`, и только её откроет DOMBrowser.
 
+# Optional, public defaults.json next to the served desktop.
+# Remove this file to keep the first-run setup prompts.
+{
+  "hub": "https://hub.example/",
+  "browser": "https://browser.example/",
+  "assistant": "https://assistant.example/v1.js?project=desk",
+  "apps": [
+    { "title": "Поиск", "url": "https://search.example/", "icon": "https://search.example/icon.svg" },
+    { "title": "Проекты", "url": "https://projects.example/", "icon": "https://projects.example/icon.svg" },
+    { "title": "Помощник", "url": "https://helper.example/", "icon": "https://helper.example/icon.svg" }
+  ]
+}
+
 Если настроено общее хранение рабочего стола, приложения и порядок Dock входят в его настройки. Адрес службы браузера остаётся на устройстве. Встраивание не выдаёт агенту права MCP: сеанс анонимного Local-запуска не доступен через MCP, для этого нужен запуск с разрешённым сеансом DOMBrowser.
 
 ### Два окна
