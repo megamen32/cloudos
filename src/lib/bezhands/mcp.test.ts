@@ -10,7 +10,6 @@ import {
 	parseFileView,
 	parseRpcText,
 	rpcFailure,
-	shellOutput,
 	shellTarget,
 	toolFailure,
 	toolPayload,
@@ -111,16 +110,6 @@ test('computers', () => {
 	] as const) assert.equal(machinesLabel(count, short), label);
 	assert.equal(fileTarget('shell:a'), 'file:a');
 	assert.equal(shellTarget('a'), 'shell:a');
-});
-
-test('shell output', () => {
-	const table: [unknown, string][] = [
-		[{ stdout: 'hi\n', stderr: '', exit_code: 0 }, 'hi'],
-		[{ result: { stdout: '', stderr: 'bad\n', exit_code: 2 } }, 'bad\nкод выхода 2'],
-		[{ status: 'running' }, 'Команда ещё выполняется.'],
-		['text', 'text'],
-	];
-	for (const [p, want] of table) assert.equal(shellOutput(p), want);
 });
 
 test('file view and expose', () => {

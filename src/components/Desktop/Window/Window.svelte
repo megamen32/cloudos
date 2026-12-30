@@ -156,8 +156,12 @@
 		{#if isSite}
 			<SiteWindow id={appId} {title} onstate={(state) => (frameState = state)} bind:this={browser} />
 		{:else if appId === 'terminal'}
-			{#await import('../../apps/Terminal/Terminal.svelte') then { default: Terminal }}
-				<Terminal />
+			{#await import('../../apps/Terminal/TerminalApp.svelte')}
+				<p role="status">Открываем терминал…</p>
+			{:then { default: Terminal }}
+				<Terminal page={app && 'page' in app ? app.page : undefined} />
+			{:catch}
+				<p role="status">Не удалось открыть терминал.</p>
 			{/await}
 		{:else if appId === 'wallpapers'}
 			{#await import('../../apps/WallpaperApp/WallpaperSelectorApp.svelte') then { default: WallpaperSelector }}
@@ -198,6 +202,7 @@
 		padding: 0 8px;
 		border-bottom: 1px solid var(--window-line);
 		background: var(--window-bar);
+		color: var(--system-color-dark);
 		border-radius: inherit;
 		border-end-start-radius: 0;
 		border-end-end-radius: 0;

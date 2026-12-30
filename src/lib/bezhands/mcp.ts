@@ -157,21 +157,6 @@ export function shellTarget(machine: string): string {
 	return `shell:${machine.replace(/^(shell|file):/, '')}`;
 }
 
-/** shell_exec answers in a few generations of shapes; print what was said. */
-export function shellOutput(payload: unknown): string {
-	if (payload == null) return '';
-	if (typeof payload === 'string') return payload;
-	const p = payload as Record<string, any>;
-	if (p.status === 'running') return 'Команда ещё выполняется.';
-	const r = p.result && typeof p.result === 'object' ? p.result : p;
-	const out = String(r.stdout ?? r.output ?? r.text ?? '').replace(/\s+$/, '');
-	const err = String(r.stderr ?? '').replace(/\s+$/, '');
-	const code = r.exit_code ?? r.exitCode ?? r.returncode;
-	const lines = [out, err].filter(Boolean);
-	if (typeof code === 'number' && code !== 0) lines.push(`код выхода ${code}`);
-	return lines.length ? lines.join('\n') : JSON.stringify(p, null, 2);
-}
-
 /** file_editor view raw:true; a partial view is refused, never saved over. */
 export function parseFileView(payload: unknown): string {
 	const p = payload as Record<string, any> | null;

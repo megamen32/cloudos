@@ -2,18 +2,18 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import UnpluginIcons from 'unplugin-icons/vite';
 import { defineConfig } from 'vite';
 
-import { prefetch } from './prefetch-plugin';
-
 export default defineConfig({
 	// BezHands serves Cloud OS below /cloudos/ on the same origin.
 	base: '/cloudos/',
 
 	// Wallpapers stay separate files: an inlined SVG breaks CSS url().
-	build: { assetsInlineLimit: 0 },
+	build: {
+		assetsInlineLimit: 0,
+		rolldownOptions: { input: { desktop: 'index.html', terminal: 'terminal.html' } },
+	},
 
 	plugins: [
 		svelte(),
-		prefetch(),
 
 		UnpluginIcons({ autoInstall: true, compiler: 'svelte' }),
 	],

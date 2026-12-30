@@ -1,5 +1,5 @@
 // Adapter: JSON-RPC over BezHands /mcp with the OAuth token, and the thin
-// layer the apps use: machines, a command, a file, a link to a local port.
+// layer the apps use: machines, commands, files and links to local ports.
 // BezHands decides rights; a refusal reaches the person in its own words.
 
 import {
@@ -14,7 +14,6 @@ import {
 	parseRpcText,
 	rpcBody,
 	rpcFailure,
-	shellOutput,
 	shellTarget,
 	toolFailure,
 	toolPayload,
@@ -46,7 +45,7 @@ function fail(error: BezHandsError): never {
 
 let next_id = 1;
 
-async function rpc(method: string, params: unknown, timeout_ms = 60_000, retry = true): Promise<any> {
+export async function rpc(method: string, params: unknown, timeout_ms = 60_000, retry = true): Promise<any> {
 	const token = await accessToken().catch((e) => fail(e));
 	let res: Response;
 	try {
@@ -99,10 +98,14 @@ export function connect(): Promise<void> {
 	return ready;
 }
 
-/** A tool of the hub itself, named directly. */
-async function hubTool(name: string, args: Record<string, unknown>): Promise<any> {
+/** Raw Hub tool payload: a failed job can still have output and an exit status. */
+export async function callTool(name: string, args: Record<string, unknown>) {
 	await connect();
-	const payload = toolPayload(await rpc('tools/call', { name, arguments: args }));
+	return toolPayload(await rpc('tools/call', { name, arguments: args }));
+}
+
+async function hubTool(name: string, args: Record<string, unknown>): Promise<any> {
+	const payload = await callTool(name, args);
 	const failure = toolFailure(payload);
 	if (failure) throw failure;
 	return payload;
@@ -122,12 +125,6 @@ export async function discoverCards(): Promise<unknown[]> {
 
 export async function listComputers(): Promise<Computer[]> {
 	return parseComputers({ servers: await discoverCards() });
-}
-
-export async function runCommand(machine: string, cmd: string, cwd = '', timeout = 25): Promise<string> {
-	const args: Record<string, unknown> = { cmd, timeout };
-	if (cwd) args.cwd = cwd;
-	return shellOutput(await targetTool(shellTarget(machine), 'shell_exec', args, (timeout + 15) * 1000));
 }
 
 const MAX_FILE = 4 << 20;
