@@ -80,7 +80,7 @@ for (const [name, from, grab, p, expected] of [
 }
 
 test('fitting to a smaller desk does not overwrite the saved rectangle', () => {
-	const saved = { x: 300, y: 300, width: 800, height: 600 };
+	const saved = Object.freeze({ x: 300, y: 180, width: 800, height: 600 });
 	assert.deepEqual(fitRect(saved, { width: 770, height: 550 }), { x: 0, y: 0, width: 770, height: 550 });
 	assert.deepEqual(fitRect(saved, desk), saved);
 	assert.deepEqual(initialRect({ width: 200, height: 100 }, desk, 0), { x: 510, y: 233, width: 320, height: 220 });
