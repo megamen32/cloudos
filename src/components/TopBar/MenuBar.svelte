@@ -3,7 +3,9 @@
 	import { click_outside, focus_outside } from '🍎/actions';
 	import { listComputers } from '🍎/lib/bezhands/client';
 	import { machinesLabel } from '🍎/lib/bezhands/mcp';
-	import { getApp } from '🍎/state/registry.svelte';
+	import { assistantAddress } from '🍎/lib/assistant/policy';
+	import Ask from '../Assistant/Ask.svelte';
+	import { assistantSettings, getApp } from '🍎/state/registry.svelte';
 	import { connection, login } from '🍎/state/connection.svelte';
 	import { desktop, openBezHands, runWindowCommand, workspace } from '🍎/state/apps.svelte';
 	import type { WindowCommand } from '🍎/state/apps.svelte';
@@ -12,6 +14,7 @@
 	let trigger: HTMLButtonElement;
 	/** Machines BezHands sees online; null until it answers. */
 	let online = $state<number | null>(null);
+	const assistant = $derived(assistantAddress(assistantSettings.address));
 	const active = $derived(desktop.active);
 	const maximized = $derived(active && workspace.layout.windows[active]?.placement === 'maximized');
 
@@ -108,6 +111,9 @@
 		</div>
 	</div>
 	<span class="grow"></span>
+	{#if assistant}
+		{#key assistant.address}<Ask address={assistant} />{/key}
+	{/if}
 	{#if connection.status === 'signed_out'}
 		<button type="button" class="machines" onclick={login} title="Войти в BezHands">Войти в BezHands</button>
 	{:else}

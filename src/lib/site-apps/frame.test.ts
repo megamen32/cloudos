@@ -30,7 +30,7 @@ test('сообщения привязаны к экземпляру окна', (
 		[{ ...identity, type: 'state', mode: 'screen' }, null],
 		[
 			{ ...identity, type: 'state', mode: 'screen', loading: false, page: { url: 'https://example.test/' }, modes: ['local', 'dom', 'unknown'] },
-			{ type: 'state', state: { mode: 'screen', loading: false, page: { url: 'https://example.test/', title: 'example.test', icon: null }, modes: ['local', 'dom'] } },
+			{ type: 'state', state: { mode: 'screen', loading: false, page: { url: 'https://example.test/', title: 'example.test', icon: null }, modes: ['local', 'dom'], tools: false } },
 		],
 	] as const) assert.deepEqual(frameEvent(input, 'scope'), expected);
 });

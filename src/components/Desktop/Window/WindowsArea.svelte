@@ -8,6 +8,8 @@
 
 	let area = $state<HTMLElement>();
 	const layout = $derived({ ...workspace.layout, order: workspace.layout.order.filter(getApp) });
+	// Moving an iframe to change stacking order reloads its browser session.
+	const mountedOrder = $derived([...layout.order].sort());
 	const left = $derived(atSide(layout, 'left'));
 	const right = $derived(atSide(layout, 'right'));
 	const paired = $derived(
@@ -74,12 +76,12 @@
 	bind:clientWidth={desktop.width}
 	bind:clientHeight={desktop.height}
 >
-	{#each layout.order as appId, z (appId)}
+	{#each mountedOrder as appId (appId)}
 		{#if layout.windows[appId]?.status !== 'closed'}
 			<Window
 				{appId}
 				{area}
-				z={z + 1}
+				z={layout.order.indexOf(appId) + 1}
 				hidden={layout.windows[appId]?.status !== 'open' || (desktop.compact && desktop.active !== appId)}
 			/>
 		{/if}
