@@ -7,7 +7,7 @@
 		browserSnapshot,
 		browserClick,
 		type BrowserConnector,
-	} from '🍎/lib/cloudos-api.ts';
+	} from '🍎/lib/agent-browser-api.ts';
 
 	let connectors = $state<BrowserConnector[]>([]);
 	let connector = $state('');

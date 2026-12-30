@@ -1,14 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import {
-		execCommand,
-		listComputers,
-		type CloudComputer,
-	} from '🍎/lib/cloudos-api.ts';
+	import { listComputers, runCommand, type Computer } from '🍎/lib/bezhands/client.ts';
+	import { connection } from '🍎/state/connection.svelte.ts';
 
 	type Line = { kind: 'in' | 'out' | 'err' | 'info'; text: string };
 
-	let computers = $state<CloudComputer[]>([]);
+	let computers = $state<Computer[]>([]);
 	let selected = $state('');
 	let lines = $state<Line[]>([
 		{ kind: 'info', text: 'Cloud OS Terminal — every BezHands node is available by default.' },
@@ -21,13 +17,14 @@
 
 	const computer = $derived(computers.find((c) => c.id === selected));
 
-	onMount(async () => {
-		try {
-			computers = (await listComputers()).filter((c) => c.status === 'online');
-			selected = computers[0]?.id ?? '';
-		} catch {
-			lines = [...lines, { kind: 'err', text: 'Hub unreachable.' }];
-		}
+	$effect(() => {
+		if (connection.status !== 'ready') return;
+		listComputers()
+			.then((all) => {
+				computers = all.filter((c) => c.online);
+				selected ||= computers[0]?.id ?? '';
+			})
+			.catch((e) => (lines = [...lines, { kind: 'err', text: e instanceof Error ? e.message : String(e) }]));
 	});
 
 	$effect(() => {
@@ -48,8 +45,8 @@
 		lines = [...lines, { kind: 'in', text: `${prompt()} ${cmd}` }];
 		running = true;
 		try {
-			const out = await execCommand(selected, cmd);
-			lines = [...lines, { kind: out.startsWith('⏳') || out.startsWith('HTTP') ? 'err' : 'out', text: out || '(no output)' }];
+			const out = await runCommand(selected, cmd);
+			lines = [...lines, { kind: 'out', text: out || '(пусто)' }];
 		} catch (e) {
 			lines = [...lines, { kind: 'err', text: e instanceof Error ? e.message : String(e) }];
 		} finally {
@@ -76,7 +73,7 @@
 		<span class="status" class:ok={!!selected}>{selected ? computer?.name : 'offline'}</span>
 		<select bind:value={selected} aria-label="Terminal computer" disabled={computers.length === 0} class="computer-select">
 			{#if computers.length === 0}
-				<option value="">No online nodes</option>
+				<option value="">{connection.status === 'ready' ? 'Нет машин в сети' : 'Войдите в «Компьютерах»'}</option>
 			{/if}
 			{#each computers as c (c.id)}
 				<option value={c.id}>{c.name}</option>

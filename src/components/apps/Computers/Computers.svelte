@@ -1,25 +1,28 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import {
-		listComputers,
-		type CloudComputer,
-	} from '🍎/lib/cloudos-api.ts';
+	import { listComputers, type Computer } from '🍎/lib/bezhands/client.ts';
+	import { chooseDeskMachine, connection, login, logout } from '🍎/state/connection.svelte.ts';
 
-	let computers = $state<CloudComputer[]>([]);
+	let computers = $state<Computer[]>([]);
 	let error = $state('');
-	let loading = $state(true);
+	let loading = $state(false);
 
-	onMount(async () => {
+	async function load() {
+		loading = true;
+		error = '';
 		try {
 			computers = await listComputers();
-		} catch {
-			error = 'Hub unreachable.';
+		} catch (e) {
+			error = e instanceof Error ? e.message : String(e);
 		} finally {
 			loading = false;
 		}
+	}
+
+	$effect(() => {
+		if (connection.status === 'ready') void load();
 	});
 
-	function seen(computer: CloudComputer): string {
+	function seen(computer: Computer): string {
 		if (typeof computer.last_seen === 'number' && computer.last_seen > 0) {
 			return new Date(computer.last_seen * 1000).toLocaleTimeString();
 		}
@@ -27,82 +30,66 @@
 		return '—';
 	}
 
-	function mem(computer: CloudComputer): string {
-		const mb = computer.mem_mb ?? 0;
-		if (mb <= 0) return '—';
-		if (mb >= 1024) return `${(mb / 1024).toFixed(mb % 1024 === 0 ? 0 : 1)} GB RAM`;
-		return `${mb} MB RAM`;
-	}
-
-	function disk(computer: CloudComputer): string {
-		const b = computer.storage_bytes ?? 0;
-		if (b <= 0) return '';
-		if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(1)} GB disk`;
-		if (b >= 1024 ** 2) return `${(b / 1024 ** 2).toFixed(0)} MB disk`;
-		return `${(b / 1024).toFixed(0)} KB disk`;
-	}
-
-	function cores(computer: CloudComputer): string {
-		const c = computer.cores ?? 0;
-		return c > 0 ? `${c} cores` : '';
-	}
-
-	const online = $derived(computers.filter((c) => c.status === 'online').length);
-	const total_ram = $derived(computers.reduce((sum, c) => sum + (c.mem_mb ?? 0), 0));
+	const online = $derived(computers.filter((c) => c.online).length);
 </script>
 
 <section class="computers">
 	<header class="titlebar app-window-drag-handle">
-		<h1>Computers</h1>
-		<span class="count">{computers.length} machines · {online} online · {(total_ram / 1024).toFixed(0)} GB total</span>
+		<h1>Компьютеры</h1>
+		{#if connection.status === 'ready'}
+			<span class="count">{computers.length} всего · {online} в сети</span>
+			<button class="link" onclick={logout}>Выйти</button>
+		{/if}
 	</header>
 
 	<div class="body">
-		{#if loading}
-			<p class="hint">Loading fleet…</p>
+		{#if connection.status === 'update'}
+			<div class="card">
+				<p>{connection.message}</p>
+			</div>
+		{:else if connection.status === 'signed_out'}
+			<div class="card">
+				<p>Войдите в BezHands, чтобы видеть свои компьютеры.</p>
+				{#if connection.message}<p class="error">{connection.message}</p>{/if}
+				<button class="primary" onclick={login}>Войти</button>
+				<p class="fine">Права и отзыв подключения — в панели BezHands.</p>
+			</div>
+		{:else if loading && computers.length === 0}
+			<p class="hint">Загрузка…</p>
 		{:else if error}
 			<p class="hint error">{error}</p>
 		{:else if computers.length === 0}
-			<p class="hint">No computers found. Every BezHands node appears here automatically once its shell executor connects to the hub.</p>
+			<p class="hint">Компьютеров пока нет.</p>
 		{:else}
+			{#if connection.desk_message}<p class="hint error">{connection.desk_message}</p>{/if}
+			{#if !connection.desk_machine}<p class="hint">Выберите, где хранить стол: так телефон и компьютер увидят один стол.</p>{/if}
 			{#each computers as computer (computer.id)}
-				<article class="computer" class:offline={computer.status !== 'online'}>
+				<article class="computer" class:offline={!computer.online}>
 					<div class="row-1">
-						<span class="dot" class:on={computer.status === 'online'}></span>
+						<span class="dot" class:on={computer.online}></span>
 						<span class="name">{computer.name}</span>
-						{#if computer.build}
-							<span class="build">node {computer.build}</span>
+						{#if connection.desk_machine === computer.id}
+							<span class="desk">Стол здесь</span>
+						{:else}
+							<button class="link" disabled={!computer.online} onclick={() => chooseDeskMachine(computer.id)}>
+								Хранить стол здесь
+							</button>
 						{/if}
-					</div>
-					<div class="row-2">
-						<span class="os">{computer.os || 'unknown os'}</span>
 					</div>
 					<div class="row-3">
-						<span class="metric">{cores(computer)}</span>
-						<span class="metric">{mem(computer)}</span>
-						{#if disk(computer)}
-							<span class="metric">{disk(computer)}</span>
-						{/if}
-						{#if computer.gpu}
-							<span class="metric gpu">{computer.gpu}</span>
-						{/if}
-						<span class="seen">seen {seen(computer)}</span>
+						<span class="seen">был в сети {seen(computer)}</span>
 					</div>
 				</article>
 			{/each}
 		{/if}
 	</div>
-
-	<footer class="statusbar">
-		Every unified BezHands node is part of Cloud OS by default — no pairing or opt-in required.
-	</footer>
 </section>
 
 <style>
 	.computers {
 		height: 100%;
 		display: grid;
-		grid-template-rows: auto 1fr auto;
+		grid-template-rows: auto 1fr;
 
 		background-color: hsla(0, 0%, 100%, 0.86);
 		backdrop-filter: blur(12px);
@@ -171,10 +158,6 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.build {
-		font-size: 0.62rem;
-		color: #6e6e73;
-	}
 	.dot {
 		width: 0.55rem;
 		height: 0.55rem;
@@ -186,13 +169,6 @@
 		background-color: #30d158;
 	}
 
-	.row-2 {
-		margin-top: 0.15rem;
-	}
-	.os {
-		color: #6e6e73;
-		font-size: 0.72rem;
-	}
 
 	.row-3 {
 		display: flex;
@@ -201,28 +177,69 @@
 		margin-top: 0.3rem;
 		flex-wrap: wrap;
 	}
-	.metric {
-		background-color: hsla(211, 100%, 55%, 0.1);
-		color: #0055aa;
-		border-radius: 0.3rem;
-		font-size: 0.62rem;
-		padding: 0.04rem 0.35rem;
-	}
-	.metric.gpu {
-		background-color: hsla(105, 100%, 40%, 0.12);
-		color: #1e8e3e;
-	}
 	.seen {
 		color: #98989d;
 		font-size: 0.62rem;
 		margin-left: auto;
 	}
 
-	.statusbar {
-		padding: 0.25rem 0.9rem;
-		background-color: hsla(0, 0%, 92%, 0.7);
-		border-top: 0.2px solid #0002;
+
+	.card {
+		margin: 2rem auto 0;
+		max-width: 22rem;
+		text-align: center;
+		display: grid;
+		gap: 0.6rem;
+	}
+	.card p {
+		margin: 0;
+	}
+	.error {
+		color: #d70015;
+	}
+	.fine {
 		color: #6e6e73;
 		font-size: 0.7rem;
+	}
+	.primary {
+		justify-self: center;
+		padding: 0.4rem 1.4rem;
+		border-radius: 0.5rem;
+		background-color: var(--system-color-primary);
+		color: var(--system-color-primary-contrast);
+		font-weight: 600;
+	}
+	.link {
+		color: var(--system-color-primary);
+		font-size: 0.7rem;
+	}
+	.link:disabled {
+		opacity: 0.5;
+	}
+	.desk {
+		font-size: 0.68rem;
+		color: #1e8e3e;
+		font-weight: 600;
+	}
+
+	:global(body.dark) .computers {
+		background-color: hsla(240, 6%, 14%, 0.9);
+		color: #f5f5f7;
+	}
+	:global(body.dark) .titlebar {
+		background-color: hsla(240, 4%, 20%, 0.8);
+		border-bottom-color: #fff2;
+	}
+	:global(body.dark) .computer {
+		background-color: hsla(240, 4%, 22%, 0.8);
+		border-color: #fff2;
+	}
+	:global(body.dark) .count,
+	:global(body.dark) .hint,
+	:global(body.dark) .fine {
+		color: #a1a1a6;
+	}
+	:global(body.dark) .desk {
+		color: #30d158;
 	}
 </style>
