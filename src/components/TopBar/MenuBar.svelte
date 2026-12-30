@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CloudIcon from '~icons/mdi/cloud';
 	import { click_outside, focus_outside } from '🍎/actions';
-	import { apps_config } from '🍎/configs/apps/apps-config';
+	import { getApp } from '🍎/state/registry.svelte';
 	import { desktop, runWindowCommand, workspace } from '🍎/state/apps.svelte';
 	import type { WindowCommand } from '🍎/state/apps.svelte';
 
@@ -56,7 +56,7 @@
 
 <div class="bar">
 	<CloudIcon aria-hidden="true" />
-	<b>{active ? apps_config[active].title : 'Cloud OS'}</b>
+	<b>{getApp(active)?.title ?? 'Cloud OS'}</b>
 	<div class="window-menu" use:click_outside={close} use:focus_outside={close}>
 		<button type="button" class="trigger" aria-expanded={open} aria-controls="window-menu" onclick={() => (open = !open)} bind:this={trigger}>
 			Окно

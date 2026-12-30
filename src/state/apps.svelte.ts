@@ -1,14 +1,13 @@
-import { apps_config } from '🍎/configs/apps/apps-config';
+import { getApp, registry, removeSite, type AppID } from './registry.svelte';
 import { COMPACT_WIDTH, initialRect, opposite } from '🍎/components/Desktop/Window/geometry';
 import type { Placement, Rect, Side } from '🍎/components/Desktop/Window/geometry';
 import { atSide, updateLayout, visibleWindows } from '🍎/components/Desktop/Window/layout';
 import type { Layout, WindowAction } from '🍎/components/Desktop/Window/layout';
 import { persisted } from './persisted.svelte';
 
-export type AppID = keyof typeof apps_config;
+export type { AppID } from './registry.svelte';
 export type WindowCommand = Placement | 'minimize';
 
-export const appIds = Object.keys(apps_config);
 export const workspace = persisted('cloudos:windows', {
 	layout: { order: [], windows: {}, split: 0.5 } as Layout<AppID>,
 });
@@ -17,7 +16,7 @@ export const desktop = $state({
 	width: 0,
 	height: 0,
 	get compact() { return this.width <= COMPACT_WIDTH; },
-	get active() { return visibleWindows(workspace.layout).at(-1); },
+	get active() { return visibleWindows(workspace.layout).filter(getApp).at(-1); },
 	gesture: null as AppID | 'divider' | null,
 	preview: null as Exclude<Placement, 'floating'> | null,
 	splitPreview: null as number | null,
@@ -31,10 +30,12 @@ export function dispatch(action: WindowAction<AppID>) {
 
 function initialFloating(id: AppID): Rect | undefined {
 	// Phone layout must not overwrite the saved desktop size or seed it from a narrow viewport.
-	if (!desktop.compact && desktop.height > 0) return initialRect(apps_config[id], desktop, appIds.indexOf(id));
+	const app = getApp(id);
+	if (app && !desktop.compact && desktop.height > 0) return initialRect(app, desktop, registry.order.indexOf(id));
 }
 
 export function openWindow(id: AppID) {
+	if (!getApp(id)) return;
 	desktop.picker = null;
 	dispatch({ type: 'open', id, floating: initialFloating(id) });
 }
@@ -65,4 +66,12 @@ export function chooseWindow(id: AppID) {
 export function runWindowCommand(id: AppID, command: WindowCommand) {
 	if (command === 'minimize') hideWindow(id, 'minimize');
 	else placeWindow(id, command);
+}
+
+export function deleteSiteWindow(id: AppID) {
+	if (!registry.sites[id]) return;
+	hideWindow(id, 'close');
+	const { [id]: _, ...windows } = workspace.layout.windows;
+	workspace.layout = { ...workspace.layout, order: workspace.layout.order.filter((item) => item !== id), windows };
+	removeSite(id);
 }
