@@ -4,13 +4,14 @@
 
 import { colors } from '🍎/configs/theme/colors.config.ts';
 import { wallpapers_config, type WallpaperID } from '🍎/configs/wallpapers/wallpaper.config.ts';
-import { connect, onConnectionFailure, readFile, writeFile, BezHandsError } from '🍎/lib/bezhands/client.ts';
+import { connect, discoverCards, onConnectionFailure, readFile, writeFile, BezHandsError } from '🍎/lib/bezhands/client.ts';
 import {
 	DESK_PATH, mergeDesk, parseDesk, placesOf, planSync, sameContent, serializeDesk, withPlaces, type Desk,
 } from '🍎/lib/bezhands/desk.ts';
-import { completeSignIn, isSignedIn, signIn, signOut } from '🍎/lib/bezhands/session.ts';
-import { applyRegistry, registry } from './registry.svelte';
-import { workspace } from './apps.svelte';
+import { completeSignIn, hubUrl, isSignedIn, signIn, signOut } from '🍎/lib/bezhands/session.ts';
+import { knownAddresses } from '🍎/lib/site-apps/first-apps';
+import { applyRegistry, firstApps, registry } from './registry.svelte';
+import { openWindow, workspace } from './apps.svelte';
 import { preferences } from './preferences.svelte.ts';
 
 export const connection = $state({
@@ -142,6 +143,11 @@ export async function startConnection() {
 	try {
 		await connect();
 		void syncDesk();
+		if (!firstApps.done) {
+			// BezHands is asked for the apps' addresses; whatever it did not state, a person types.
+			firstApps.known = knownAddresses(await discoverCards().catch(() => []), hubUrl());
+			if (connection.status === 'ready' && !firstApps.done) openWindow('settings');
+		}
 	} catch (e) {
 		if (connection.status === 'ready') connection.message = e instanceof Error ? e.message : String(e);
 	}
