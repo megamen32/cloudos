@@ -4,6 +4,7 @@ import {
 	execPayload,
 	fileTarget,
 	httpFailure,
+	machinesLabel,
 	parseComputers,
 	parseExposeUrl,
 	parseFileView,
@@ -103,6 +104,11 @@ test('computers', () => {
 		{ id: 'shell:b', name: 'b', online: false, last_seen: '' },
 	]);
 	assert.deepEqual(parseComputers(null), []);
+	for (const [count, short, label] of [
+		[0, false, '0 машин на связи'], [1, false, '1 машина на связи'], [2, false, '2 машины на связи'],
+		[5, false, '5 машин на связи'], [11, false, '11 машин на связи'], [12, false, '12 машин на связи'],
+		[21, false, '21 машина на связи'], [22, true, '22 машины'], [111, false, '111 машин на связи'],
+	] as const) assert.equal(machinesLabel(count, short), label);
 	assert.equal(fileTarget('shell:a'), 'file:a');
 	assert.equal(shellTarget('a'), 'shell:a');
 });

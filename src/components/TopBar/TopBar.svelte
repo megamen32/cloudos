@@ -7,8 +7,6 @@
 <header>
 	<MenuBar />
 
-	<span style:flex="1 1 auto"></span>
-
 	<ActionCenterToggle />
 
 	<span class="clock"><TopBarTime /></span>
