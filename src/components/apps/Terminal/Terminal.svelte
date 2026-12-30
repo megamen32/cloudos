@@ -2,13 +2,11 @@
 	import { listComputers, runCommand, type Computer } from '🍎/lib/bezhands/client.ts';
 	import { connection } from '🍎/state/connection.svelte.ts';
 
-	type Line = { kind: 'in' | 'out' | 'err' | 'info'; text: string };
+	type Line = { kind: 'in' | 'out' | 'err'; text: string };
 
 	let computers = $state<Computer[]>([]);
 	let selected = $state('');
-	let lines = $state<Line[]>([
-		{ kind: 'info', text: 'Cloud OS Terminal — every BezHands node is available by default.' },
-	]);
+	let lines = $state<Line[]>([]);
 	let command = $state('');
 	let running = $state(false);
 	let history = $state<string[]>([]);
@@ -69,10 +67,10 @@
 
 <section class="terminal">
 	<header class="titlebar">
-		<span class="status" class:ok={!!selected}>{selected ? computer?.name : 'offline'}</span>
-		<select bind:value={selected} aria-label="Terminal computer" disabled={computers.length === 0} class="computer-select">
+		<label for="terminal-machine" class="status">Машина</label>
+		<select id="terminal-machine" bind:value={selected} disabled={computers.length === 0} class="computer-select">
 			{#if computers.length === 0}
-				<option value="">{connection.status === 'ready' ? 'Нет машин в сети' : 'Войдите в «Компьютерах»'}</option>
+				<option value="">{connection.status === 'ready' ? 'Нет машин в сети' : 'Войдите в BezHands'}</option>
 			{/if}
 			{#each computers as c (c.id)}
 				<option value={c.id}>{c.name}</option>
@@ -91,7 +89,8 @@
 		<input
 			bind:value={command}
 			onkeydown={on_keydown}
-			placeholder={selected ? '' : 'Select a node'}
+			aria-label="Команда"
+			placeholder={selected ? 'Введите команду' : 'Выберите машину'}
 			autocomplete="off"
 			spellcheck="false"
 			disabled={!selected || running}
@@ -132,9 +131,6 @@
 		white-space: nowrap;
 		text-align: right;
 	}
-	.status.ok {
-		color: #1e8e3e;
-	}
 
 	.computer-select {
 		background-color: #fff;
@@ -169,9 +165,6 @@
 	}
 	.line.err {
 		color: #ff7b72;
-	}
-	.line.info {
-		color: #8b949e;
 	}
 
 	.input-row {

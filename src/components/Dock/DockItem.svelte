@@ -46,11 +46,13 @@
 		height: 62px;
 		flex-direction: column;
 		justify-content: center;
-		padding: 2px 0 7px;
+		gap: 2px;
+		padding: 3px 0 9px;
 		border-radius: 8px;
 		cursor: pointer;
 	}
-	img { width: 50px; height: 50px; object-fit: contain; }
+	img { width: 36px; height: 36px; object-fit: contain; }
+	span { max-width: 100%; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.launch::after {
 		content: '';
 		position: absolute;
@@ -68,12 +70,10 @@
 	@media (min-width: 761px) {
 		.launch.animate img { transition: transform 160ms ease; transform-origin: bottom; }
 		.launch.animate:hover img, .launch.animate:focus-visible img { transform: scale(1.09); }
-		span { display: none; }
 	}
 	@media (max-width: 760px) {
 		.item { flex-basis: 67px; }
 		.launch { height: 61px; gap: 2px; }
 		img { width: 34px; height: 34px; }
-		span { max-width: 100%; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	}
 </style>

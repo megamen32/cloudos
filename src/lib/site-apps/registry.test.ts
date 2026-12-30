@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-	addSite, destination, dockOrder, exposedURL, mergeSites, modeOf, moveDock, pageMetadata,
+	addSite, appTitle, destination, dockOrder, exposedURL, mergeSites, modeOf, moveDock, pageMetadata,
 	parseSites, portNumber, siteID, webURL, withoutSite, type AppID, type Sites,
 } from './registry.ts';
 
@@ -68,6 +68,17 @@ test('порядок корректируется после добавлени�
 		[id, 1, ['browser', 'terminal', id]],
 		['browser', -1, order], ['settings', 1, order],
 	] as const) assert.deepEqual(moveDock(order, item, offset), expected);
+});
+
+test('поиск файлов виден первым, пока человек не менял порядок', () => {
+	const search: Sites = { ...sites, [other]: { ...site, url: 'https://other.test/', title: 'GrepMesh' } };
+	for (const [order, expected] of [
+		[null, [other, 'browser', 'terminal', 'wallpapers', 'settings', id]],
+		[['terminal', id, other], ['terminal', id, other, 'browser', 'wallpapers', 'settings']],
+	] satisfies [string[] | null, AppID[]][]) assert.deepEqual(dockOrder(order, search), expected);
+	for (const [input, expected] of [['GrepMesh', 'Найти файл'], ['Документы', 'Документы']]) {
+		assert.equal(appTitle(input), expected);
+	}
 });
 
 test('добавление на двух столах и удаление с одного не теряются при слиянии', () => {

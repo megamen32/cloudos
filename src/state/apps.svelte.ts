@@ -54,7 +54,6 @@ export function hideWindow(id: AppID, type: 'close' | 'minimize') {
 }
 
 export function placeWindow(id: AppID, placement: Placement, floating?: Rect) {
-	if (desktop.compact) return;
 	dispatch({
 		type: 'place', id, placement,
 		floating: floating ?? workspace.layout.windows[id]?.floating ?? initialFloating(id),
@@ -68,7 +67,7 @@ export function placeWindow(id: AppID, placement: Placement, floating?: Rect) {
 
 export function chooseWindow(id: AppID) {
 	const side = desktop.picker?.side;
-	if (side && !desktop.compact) placeWindow(id, side);
+	if (side) placeWindow(id, side);
 }
 
 export function runWindowCommand(id: AppID, command: WindowCommand) {

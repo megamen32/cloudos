@@ -5,8 +5,8 @@
 	import { rectStyle } from './geometry';
 	import type { Rect, Side } from './geometry';
 
-	const { side, rect, groups, choose, cancel }: {
-		side: Side; rect: Rect; groups: { open: AppID[]; other: AppID[] };
+	const { side, compact, rect, groups, choose, cancel }: {
+		side: Side; compact: boolean; rect: Rect; groups: { open: AppID[]; other: AppID[] };
 		choose: (id: AppID) => void; cancel: () => void;
 	} = $props();
 	let panel: HTMLElement;
@@ -29,7 +29,7 @@
 
 <section class="picker" style={rectStyle(rect)} aria-labelledby="window-picker-title" bind:this={panel}>
 	<header>
-		<h2 id="window-picker-title">Что поставить {side === 'left' ? 'слева' : 'справа'}?</h2>
+		<h2 id="window-picker-title">Что поставить {compact ? (side === 'left' ? 'сверху' : 'снизу') : (side === 'left' ? 'слева' : 'справа')}?</h2>
 		<button type="button" class="cancel" onclick={cancel} aria-label="Отменить выбор">×</button>
 	</header>
 	{#if groups.open.length}

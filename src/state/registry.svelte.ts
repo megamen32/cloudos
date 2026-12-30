@@ -1,7 +1,7 @@
 import { asset } from '🍎/lib/assets';
 import type { FirstAddresses } from '🍎/lib/site-apps/first-apps';
 import {
-	addSite, dockOrder, moveDock, parseSites, siteID, withoutSite,
+	addSite, appTitle, dockOrder, moveDock, parseSites, siteID, withoutSite,
 	type AppID, type BuiltinID, type Mode, type Page, type Sites,
 } from '🍎/lib/site-apps/registry';
 import { persisted } from './persisted.svelte';
@@ -27,7 +27,7 @@ export const registry = {
 
 export function getApp(id: AppID) {
 	const site = saved.sites[id];
-	if (site) return { ...site, icon: site.icon ?? asset('app-icons/site.svg'), width: 900, height: 610 };
+	if (site) return { ...site, title: appTitle(site.title), icon: site.icon ?? asset('app-icons/site.svg'), width: 900, height: 610 };
 	if (!Object.hasOwn(builtins, id)) return null;
 	return { ...builtins[id as BuiltinID], icon: asset(`app-icons/${id}.svg`) };
 }

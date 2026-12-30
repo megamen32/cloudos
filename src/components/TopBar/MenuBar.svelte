@@ -9,6 +9,7 @@
 	import { connection, login } from '🍎/state/connection.svelte';
 	import { desktop, openBezHands, runWindowCommand, workspace } from '🍎/state/apps.svelte';
 	import type { WindowCommand } from '🍎/state/apps.svelte';
+	import { compactPanes } from '../Desktop/Window/layout';
 
 	let open = $state(false);
 	let trigger: HTMLButtonElement;
@@ -45,19 +46,25 @@
 		};
 	});
 	const commands = [
-		{ action: 'left', label: 'Левая половина', key: 'ArrowLeft', hint: '←' },
-		{ action: 'right', label: 'Правая половина', key: 'ArrowRight', hint: '→' },
+		{ action: 'left', label: 'Поставить слева', key: 'ArrowLeft', hint: '←' },
+		{ action: 'right', label: 'Поставить справа', key: 'ArrowRight', hint: '→' },
 		{ action: 'maximized', label: 'Развернуть', key: 'ArrowUp', hint: '↑' },
 		{ action: 'floating', label: 'Обычный размер', key: 'ArrowDown', hint: '↓' },
 		{ action: 'minimize', label: 'Свернуть', key: 'KeyM', hint: 'M' },
 	] satisfies { action: WindowCommand; label: string; key: string; hint: string }[];
-	const items = $derived(desktop.compact ? commands.filter(({ action }) => action === 'minimize') : commands);
+	const panes = $derived(compactPanes(workspace.layout, active));
+	const canPair = $derived(!!active && !panes.length);
+	const items = $derived(desktop.compact ? [
+		{ ...commands[2], label: 'На весь экран' },
+		commands[4],
+	] : commands);
 
 	function close() { open = false; }
 
 	function disabled(action: WindowCommand) {
-		return !active || (action === 'maximized' && maximized)
-			|| (action === 'floating' && workspace.layout.windows[active]?.placement === 'floating');
+		if (!active) return true;
+		if (action === 'maximized') return desktop.compact ? !panes.length : !!maximized;
+		return action === 'floating' && workspace.layout.windows[active]?.placement === 'floating';
 	}
 
 	function run(action: WindowCommand, fromMenu = false) {
@@ -78,7 +85,7 @@
 			e.preventDefault();
 			return;
 		}
-		if (e.defaultPrevented || e.isComposing || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+		if (desktop.compact || e.defaultPrevented || e.isComposing || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
 		const item = items.find(({ key }) => key === e.code);
 		if (item && !disabled(item.action)) {
 			e.preventDefault();
@@ -89,7 +96,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="bar">
+<div class="bar" class:with-pair={canPair}>
 	<CloudIcon aria-hidden="true" />
 	<b>{getApp(active)?.title ?? 'Cloud OS'}</b>
 	<div class="window-menu" use:click_outside={close} use:focus_outside={close}>
@@ -101,15 +108,18 @@
 				<button
 					type="button"
 					disabled={disabled(action)}
-					aria-keyshortcuts="Alt+Shift+{hint === 'M' ? 'M' : key}"
+					aria-keyshortcuts={desktop.compact ? undefined : `Alt+Shift+${hint === 'M' ? 'M' : key}`}
 					onclick={() => run(action, true)}
 				>
 					{label}
-					<kbd>Alt ⇧ {hint}</kbd>
+					{#if !desktop.compact}<kbd aria-hidden="true">Alt ⇧ {hint}</kbd>{/if}
 				</button>
 			{/each}
 		</div>
 	</div>
+	{#if canPair}
+		<button type="button" class="trigger pair" onclick={() => run('left')}>Два окна</button>
+	{/if}
 	<span class="grow"></span>
 	{#if assistant}
 		{#key assistant.address}<Ask address={assistant} />{/key}
@@ -133,6 +143,7 @@
 	button { cursor: pointer; }
 	.trigger { min-height: 27px; padding: 0 9px; border-radius: 6px; }
 	.trigger:hover, .trigger[aria-expanded='true'] { background: hsla(var(--system-color-dark-hsl), 0.1); }
+	.pair { border: 1px solid hsla(var(--system-color-dark-hsl), .28); white-space: nowrap; }
 	.actions {
 		position: absolute;
 		display: grid;
@@ -159,6 +170,9 @@
 	.actions button:disabled { opacity: 0.45; cursor: default; }
 	kbd { font: inherit; font-size: 0.72rem; opacity: 0.72; }
 	@media (max-width: 760px) {
-		.actions { left: auto; right: -40px; min-width: 152px; }
+		.bar { gap: 4px; padding-inline: 5px; }
+		.bar.with-pair b { display: none; }
+		.trigger, .machines { padding-inline: 5px; }
+		.actions { left: 0; min-width: 152px; }
 	}
 </style>

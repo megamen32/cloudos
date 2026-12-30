@@ -82,7 +82,12 @@ export function splitAt(x: number, desk: Size): number {
 }
 
 export function placedRect(placement: Exclude<Placement, 'floating'>, desk: Size, split: number): Rect {
-	if (desk.width <= COMPACT_WIDTH) return { x: 0, y: 0, width: desk.width, height: desk.height };
+	if (desk.width <= COMPACT_WIDTH) {
+		if (placement === 'maximized') return { x: 0, y: 0, width: desk.width, height: desk.height };
+		const height = Math.max(0, Math.floor((desk.height - INSET / 2) / 2));
+		const y = placement === 'left' ? 0 : desk.height - height;
+		return { x: 0, y, width: desk.width, height };
+	}
 	const height = Math.max(0, desk.height - 2 * INSET);
 	if (placement === 'maximized') {
 		return { x: INSET, y: INSET, width: desk.width - 2 * INSET, height };

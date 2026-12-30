@@ -54,6 +54,8 @@ for (const [placement, size, ratio, expected] of [
 	['right', desk, 0.6, { x: 784, y: 8, width: 508, height: 784 }],
 	['maximized', desk, 0.5, { x: 8, y: 8, width: 1284, height: 784 }],
 	['maximized', phone, 0.5, { x: 0, y: 0, ...phone }],
+	['left', phone, 0.62, { x: 0, y: 0, width: 390, height: 333 }],
+	['right', phone, 0.62, { x: 0, y: 337, width: 390, height: 333 }],
 ]) {
 	test(`place ${placement} at ${size.width}, split ${ratio}`, () => {
 		assert.deepEqual(placedRect(placement, size, ratio), expected);

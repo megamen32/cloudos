@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { chooseWindow, desktop, dispatch, workspace } from '🍎/state/apps.svelte';
 	import { getApp, registry } from '🍎/state/registry.svelte';
-	import { atSide, candidates } from './layout';
+	import { atSide, candidates, compactPanes } from './layout';
 	import { opposite, placedRect, rectStyle, splitAt } from './geometry';
 	import Window from './Window.svelte';
 	import WindowPicker from './WindowPicker.svelte';
@@ -24,7 +24,8 @@
 			? atSide(layout, opposite(desktop.preview)) : undefined,
 	);
 	const previewRatio = $derived(companion && companion !== desktop.gesture ? ratio : 0.5);
-	const picker = $derived(!desktop.compact ? desktop.picker : null);
+	const picker = $derived(desktop.picker);
+	const panes = $derived(desktop.compact ? compactPanes(layout, desktop.active, picker) : []);
 	let divider: { pointerId: number; startX: number; originalX: number } | null = null;
 
 	function start(e: PointerEvent) {
@@ -56,7 +57,6 @@
 
 	$effect(() => {
 		if (!paired && desktop.gesture === 'divider') clear();
-		if (desktop.compact && desktop.picker) desktop.picker = null;
 	});
 
 	function keyResize(e: KeyboardEvent) {
@@ -82,7 +82,8 @@
 				{appId}
 				{area}
 				z={layout.order.indexOf(appId) + 1}
-				hidden={layout.windows[appId]?.status !== 'open' || (desktop.compact && desktop.active !== appId)}
+				inPane={panes.includes(appId)}
+				hidden={layout.windows[appId]?.status !== 'open' || (desktop.compact && desktop.active !== appId && !panes.includes(appId))}
 			/>
 		{/if}
 	{/each}
@@ -114,6 +115,7 @@
 	{#if picker && getApp(picker.anchor)}
 		<WindowPicker
 			side={picker.side}
+			compact={desktop.compact}
 			rect={placedRect(picker.side, desktop, ratio)}
 			groups={candidates(layout, registry.order, picker.anchor)}
 			choose={chooseWindow}

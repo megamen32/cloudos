@@ -13,9 +13,9 @@
 		{/each}
 	</div>
 	<div class="commands">
-		<button type="button" class="add" onclick={() => openWindow('browser')} aria-label="Добавить">
+		<button type="button" class="add" onclick={() => openWindow('browser')} aria-label="Добавить сайт">
 			<svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#087e82"/><path d="M9 16h14M16 9v14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
-			<span>Добавить</span>
+			<span>Сайт</span>
 		</button>
 		<button type="button" class="order" aria-label="Порядок Dock" aria-pressed={editing} onclick={() => (editing = !editing)}>
 			<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>

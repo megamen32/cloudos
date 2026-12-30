@@ -13,7 +13,7 @@
 	import { fitRect, initialRect, moveRect, placedRect, rectStyle, resizeRect, snapAt } from './geometry';
 	import type { Edge, Point, Rect } from './geometry';
 
-	const { appId, area, z, hidden }: { appId: AppID; area: HTMLElement; z: number; hidden: boolean } = $props();
+	const { appId, area, z, hidden, inPane }: { appId: AppID; area: HTMLElement; z: number; hidden: boolean; inPane: boolean } = $props();
 	const app = $derived(getApp(appId));
 	const title = $derived(app?.title ?? '');
 	const isSite = $derived(appId === 'browser' || !!registry.sites[appId]);
@@ -33,15 +33,16 @@
 	const active = $derived(desktop.active === appId);
 	const entry = $derived(workspace.layout.windows[appId]);
 	const placement = $derived(entry.placement);
+	const shownPlacement = $derived(desktop.compact && !inPane ? 'maximized' : placement);
 	const floating = $derived(
 		entry.floating ?? initialRect(app ?? { width: 900, height: 610 }, desktop, registry.order.indexOf(appId)),
 	);
 	let temporary = $state<Rect | null>(null);
+	const preview = $derived(desktop.compact ? null : temporary);
 	const rect = $derived(
-		desktop.compact ? placedRect('maximized', desktop, 0.5)
-			: temporary ?? (placement === 'floating'
-				? fitRect(floating, desktop)
-				: placedRect(placement, desktop, desktop.splitPreview ?? workspace.layout.split)),
+		preview ?? (shownPlacement === 'floating'
+			? fitRect(floating, desktop)
+			: placedRect(shownPlacement, desktop, desktop.splitPreview ?? workspace.layout.split)),
 	);
 
 	let element = $state<HTMLElement>();
@@ -119,7 +120,7 @@
 	class:active
 	class:compact={desktop.compact}
 	data-window={appId}
-	data-placement={desktop.compact ? 'maximized' : temporary ? 'floating' : placement}
+	data-placement={preview ? 'floating' : shownPlacement}
 	aria-label={title}
 	{hidden}
 	tabindex="-1"

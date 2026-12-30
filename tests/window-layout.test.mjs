@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { atSide, candidates, updateLayout, visibleWindows } from '../src/components/Desktop/Window/layout.ts';
+import { atSide, candidates, compactPanes, updateLayout, visibleWindows } from '../src/components/Desktop/Window/layout.ts';
 
 const normal = { x: 40, y: 70, width: 650, height: 380 };
 const empty = { order: [], windows: {}, split: 0.5 };
@@ -44,6 +44,20 @@ test('forming the pair puts both halves above unrelated windows', () => {
 	assert.deepEqual(visibleWindows(layout), ['c', 'a', 'b']);
 	assert.equal(atSide(layout, 'left'), 'a');
 	assert.equal(atSide(layout, 'right'), 'b');
+});
+
+test('compact panes only follow the foreground pair or picker', () => {
+	const paired = [leftA, rightB, { type: 'open', id: 'c' }].reduce(updateLayout, empty);
+	const single = updateLayout(paired, minimizeA);
+	const picker = { anchor: 'b', side: 'left' };
+	for (const [layout, active, picking, expected] of [
+		[paired, 'a', null, ['a', 'b']],
+		[paired, 'b', null, ['a', 'b']],
+		[paired, 'c', null, []],
+		[single, 'b', null, []],
+		[single, 'b', picker, ['b']],
+		[single, 'c', picker, []],
+	]) assert.deepEqual(compactPanes(layout, active, picking), expected);
 });
 
 test('the picker separates running windows from launchable apps', () => {
