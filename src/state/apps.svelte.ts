@@ -1,27 +1,68 @@
 import { apps_config } from '🍎/configs/apps/apps-config';
+import { COMPACT_WIDTH, initialRect, opposite } from '🍎/components/Desktop/Window/geometry';
+import type { Placement, Rect, Side } from '🍎/components/Desktop/Window/geometry';
+import { atSide, updateLayout, visibleWindows } from '🍎/components/Desktop/Window/layout';
+import type { Layout, WindowAction } from '🍎/components/Desktop/Window/layout';
+import { persisted } from './persisted.svelte';
 
 export type AppID = keyof typeof apps_config;
+export type WindowCommand = Placement | 'minimize';
 
-const app_ids = Object.keys(apps_config) as AppID[];
+export const appIds = Object.keys(apps_config);
+export const workspace = persisted('cloudos:windows', {
+	layout: { order: [], windows: {}, split: 0.5 } as Layout<AppID>,
+});
 
-function blank_record<T>(value: () => T): Record<AppID, T> {
-	return Object.fromEntries(app_ids.map((id) => [id, value()])) as Record<AppID, T>;
+export const desktop = $state({
+	width: 0,
+	height: 0,
+	get compact() { return this.width <= COMPACT_WIDTH; },
+	get active() { return visibleWindows(workspace.layout).at(-1); },
+	gesture: null as AppID | 'divider' | null,
+	preview: null as Exclude<Placement, 'floating'> | null,
+	splitPreview: null as number | null,
+	picker: null as { anchor: AppID; side: Side } | null,
+});
+
+export function dispatch(action: WindowAction<AppID>) {
+	const next = updateLayout(workspace.layout, action);
+	if (next !== workspace.layout) workspace.layout = next;
 }
 
-export const apps = $state({
-	open: blank_record<boolean>(() => false),
+function initialFloating(id: AppID): Rect | undefined {
+	// Phone layout must not overwrite the saved desktop size or seed it from a narrow viewport.
+	if (!desktop.compact && desktop.height > 0) return initialRect(apps_config[id], desktop, appIds.indexOf(id));
+}
 
-	active: 'grepmesh' satisfies AppID,
+export function openWindow(id: AppID) {
+	desktop.picker = null;
+	dispatch({ type: 'open', id, floating: initialFloating(id) });
+}
 
-	/**
-	 * Maximum zIndex for the active app
-	 * Initialize with -2, so that it becomes 0 when initialised
-	 */
-	active_z_index: -2,
+export function hideWindow(id: AppID, type: 'close' | 'minimize') {
+	if (desktop.picker?.anchor === id) desktop.picker = null;
+	dispatch({ type, id });
+}
 
-	z_indices: blank_record<number>(() => 0),
+export function placeWindow(id: AppID, placement: Placement, floating?: Rect) {
+	if (desktop.compact) return;
+	dispatch({
+		type: 'place', id, placement,
+		floating: floating ?? workspace.layout.windows[id]?.floating ?? initialFloating(id),
+	});
+	desktop.picker = null;
+	if (placement === 'left' || placement === 'right') {
+		const side = opposite(placement);
+		if (!atSide(workspace.layout, side)) desktop.picker = { anchor: id, side };
+	}
+}
 
-	is_being_dragged: false as boolean,
+export function chooseWindow(id: AppID) {
+	const side = desktop.picker?.side;
+	if (side && !desktop.compact) placeWindow(id, side);
+}
 
-	fullscreen: blank_record<boolean>(() => false),
-});
+export function runWindowCommand(id: AppID, command: WindowCommand) {
+	if (command === 'minimize') hideWindow(id, 'minimize');
+	else placeWindow(id, command);
+}

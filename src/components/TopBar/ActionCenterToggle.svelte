@@ -18,7 +18,7 @@
 </script>
 
 <div class="container" use:click_outside={hide} use:focus_outside={hide}>
-	<button style:--scale={visible ? 1 : 0} onclick={show} onfocus={show}>
+	<button type="button" aria-label="Настройки стола" aria-expanded={visible} style:--scale={visible ? 1 : 0} onclick={show} onfocus={show}>
 		<SwitchSvg />
 	</button>
 
