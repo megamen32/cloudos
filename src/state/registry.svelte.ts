@@ -1,4 +1,5 @@
 import { asset } from '🍎/lib/assets';
+import { seedDefaultApps } from '🍎/lib/defaults';
 import type { FirstAddresses } from '🍎/lib/site-apps/first-apps';
 import {
 	addSite, appTitle, dockOrder, moveDock, parseSites, siteID, withoutSite,
@@ -16,7 +17,7 @@ const builtins: Record<BuiltinID, Builtin> = {
 	settings: { title: 'Настройки', width: 540, height: 450 },
 };
 
-const saved = persisted('cloudos:site-apps', { sites: {} as Sites });
+const saved = persisted('cloudos:site-apps', { sites: {} as Sites, defaultsInstalled: false });
 export const deskExtras = persisted('cloudos:desk-extras', { dock: null as string[] | null });
 saved.sites = parseSites(saved.sites);
 export const registry = {
@@ -35,6 +36,14 @@ export function getApp(id: AppID) {
 export function saveSite(page: Page, mode: Mode) {
 	saved.sites = addSite(saved.sites, page, mode);
 	return siteID(page.url);
+}
+
+export function installDefaultApps(apps: Page[]) {
+	const sites = seedDefaultApps(saved.sites, saved.defaultsInstalled, apps);
+	if (!sites) return;
+	saved.sites = sites;
+	saved.defaultsInstalled = true;
+	firstApps.done = true;
 }
 
 export function saveMode(id: AppID, mode: Mode) {

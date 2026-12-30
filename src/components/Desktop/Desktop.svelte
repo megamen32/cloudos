@@ -3,7 +3,6 @@
 	import TopBar from '../TopBar/TopBar.svelte';
 	import Wallpaper from '../apps/WallpaperApp/Wallpaper.svelte';
 	import WindowsArea from './Window/WindowsArea.svelte';
-
 	const isMac = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform);
 
 	if (!isMac) {
