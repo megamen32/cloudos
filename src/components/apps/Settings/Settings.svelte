@@ -3,7 +3,24 @@
 	import { chosenPages, offerRows, type OfferRow } from '🍎/lib/site-apps/first-apps';
 	import { browserEndpoint } from '🍎/lib/site-apps/frame';
 	import { chooseDeskMachine, connection, login, logout } from '🍎/state/connection.svelte';
-	import { browserSettings, firstApps, registry, saveSite } from '🍎/state/registry.svelte';
+	import { assistantAddress } from '🍎/lib/assistant/policy';
+	import { assistantSettings, browserSettings, firstApps, registry, saveSite } from '🍎/state/registry.svelte';
+
+	let assistant = $state('');
+	let assistantMessage = $state('');
+	$effect(() => { assistant = assistantSettings.address; });
+
+	function saveAssistant(event: SubmitEvent) {
+		event.preventDefault();
+		const raw = assistant.trim();
+		const endpoint = assistantAddress(raw);
+		if (raw && !endpoint) {
+			assistantMessage = 'Укажите адрес скрипта с названием проекта.';
+			return;
+		}
+		assistantSettings.address = endpoint?.address ?? '';
+		assistantMessage = endpoint ? 'Адрес сохранён.' : 'Адрес убран.';
+	}
 
 	let address = $state('');
 	let message = $state('');
@@ -81,6 +98,17 @@
 			<button>Сохранить</button>
 		</div>
 		{#if message}<p role="status">{message}</p>{/if}
+	</form>
+
+	<form onsubmit={saveAssistant}>
+		<label for="assistant-address">Адрес помощника</label>
+		<div class="row">
+			<input id="assistant-address" bind:value={assistant} oninput={() => (assistantMessage = '')}
+				type="url" autocomplete="off" spellcheck="false" />
+			<button>Сохранить</button>
+		</div>
+		<p>Адрес скрипта с <code>?project=…</code>. Укажите только доверенный адрес.</p>
+		{#if assistantMessage}<p role="status">{assistantMessage}</p>{/if}
 	</form>
 
 	<section aria-label="Подключение">

@@ -1,6 +1,6 @@
 import { modeOf, pageMetadata, webURL, type Mode, type Page } from './registry.ts';
 
-export type FrameState = { page: Page | null; mode: Mode; loading: boolean; modes: Mode[] };
+export type FrameState = { page: Page | null; mode: Mode; loading: boolean; modes: Mode[]; tools: boolean };
 export type FrameEvent =
 	| { type: 'ready' }
 	| { type: 'focus' }
@@ -39,5 +39,5 @@ export function frameEvent(value: unknown, instance: string): FrameEvent | null 
 	const mode = modeOf(message.mode);
 	if (!mode || typeof message.loading !== 'boolean') return null;
 	const modes = Array.isArray(message.modes) ? message.modes.map(modeOf).filter((m) => m !== null) : [];
-	return { type: 'state', state: { mode, page: pageMetadata(message.page), loading: message.loading, modes } };
+	return { type: 'state', state: { mode, page: pageMetadata(message.page), loading: message.loading, modes, tools: message.tools === true } };
 }

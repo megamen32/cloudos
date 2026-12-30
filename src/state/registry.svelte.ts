@@ -58,6 +58,8 @@ export function applyRegistry(sites: Sites, order: string[] | null) {
 /** The first sign-in offers the first apps once; `known` is what BezHands stated. */
 export const firstApps = persisted('cloudos:first-apps', { done: false, known: {} as FirstAddresses });
 
+export const assistantSettings = persisted('cloudos:assistant', { address: '' });
+
 export const browserSettings = persisted('cloudos:dombrowser', { url: '' });
 
 // Session capabilities stay inside DOMBrowser. The desktop keeps only an

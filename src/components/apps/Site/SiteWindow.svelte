@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { attachViewer } from '🍎/lib/assistant/viewer';
 	import { onMount } from 'svelte';
 	import { browserEndpoint, type FrameState } from '🍎/lib/site-apps/frame';
 	import { destination, siteID, type Mode } from '🍎/lib/site-apps/registry';
@@ -35,6 +36,14 @@
 			request = { url: site.url };
 			pending = true;
 		}
+	});
+
+	$effect(() => {
+		const frame = viewer;
+		if (frame) return attachViewer(id, {
+			state: () => !pending && !frameError && frameState ? frameState : null,
+			call: frame.callTool,
+		});
 	});
 
 	function update(state: FrameState) {
