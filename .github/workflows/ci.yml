@@ -20,3 +20,6 @@ jobs:
       - run: pnpm build
       - name: The whole build stays under 2 MB
         run: test "$(du -sk dist | cut -f1)" -lt 2048
+      - name: Keep the build so that it can be opened in a real browser
+        uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, retention-days: 5 }
