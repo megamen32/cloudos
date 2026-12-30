@@ -3,28 +3,23 @@ kind: Namespace
 metadata:
   name: cloudos
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: cloudos-defaults
-  namespace: cloudos
-data:
-  defaults.json: |
-    {"hub":"__BEZHANDS_URL__/","browser":"__DOMBROWSER_URL__/","assistant":"","apps":[]}
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: cloudos
   namespace: cloudos
 spec:
-  replicas: 1
   selector:
     matchLabels: { app: cloudos }
   template:
     metadata:
       labels: { app: cloudos }
+      annotations:
+        cloudos.io/site-sha256: __SITE_HASH__
+        cloudos.io/defaults-sha256: __DEFAULTS_HASH__
+        cloudos.io/nginx-sha256: __NGINX_HASH__
     spec:
+      automountServiceAccountToken: false
       nodeSelector:
         kubernetes.io/hostname: __SERVER_NODE__
       securityContext:
@@ -35,7 +30,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       initContainers:
         - name: unpack
-          image: docker.io/library/nginx:alpine@__NGINX_ALPINE_DIGEST_FROM_K3S_LETTER__
+          image: __NGINX_IMAGE__
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "tar -xzf /bundle/site.tar.gz -C /site"]
           securityContext:
@@ -47,15 +42,13 @@ spec:
             - { name: site, mountPath: /site }
       containers:
         - name: nginx
-          image: docker.io/library/nginx:alpine@__NGINX_ALPINE_DIGEST_FROM_K3S_LETTER__
+          image: __NGINX_IMAGE__
           imagePullPolicy: IfNotPresent
           ports: [{ name: http, containerPort: 8080 }]
-          command: ["/bin/sh", "-c"]
-          args:
-            - >
-              mkdir -p /tmp/client /tmp/proxy /tmp/fastcgi /tmp/uwsgi /tmp/scgi;
-              printf '%s\n' 'pid /tmp/nginx.pid; events {} http { client_body_temp_path /tmp/client; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi; server { listen 8080; root /usr/share/nginx/html; index index.html; location = /defaults.json { add_header Cache-Control "no-store, no-cache, must-revalidate"; try_files $uri =404; } location / { try_files $uri $uri/ /index.html; } } }' > /tmp/nginx.conf;
-              exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+          command: ["nginx", "-c", "/etc/nginx/cloudos/nginx.conf", "-g", "daemon off;"]
+          readinessProbe:
+            httpGet: { path: /index.html, port: http }
+            periodSeconds: 1
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -65,13 +58,16 @@ spec:
             limits: { cpu: 200m, memory: 64Mi }
           volumeMounts:
             - { name: site, mountPath: /usr/share/nginx/html, readOnly: true }
-            - { name: defaults, mountPath: /usr/share/nginx/html/defaults.json, subPath: defaults.json, readOnly: true }
+            - { name: nginx-config, mountPath: /etc/nginx/cloudos, readOnly: true }
+            - { name: defaults, mountPath: /etc/nginx/defaults, readOnly: true }
             - { name: tmp, mountPath: /tmp }
       volumes:
         - name: bundle
           configMap: { name: cloudos-site }
         - name: defaults
           configMap: { name: cloudos-defaults }
+        - name: nginx-config
+          configMap: { name: cloudos-nginx }
         - name: site
           emptyDir: { medium: Memory, sizeLimit: 16Mi }
         - name: tmp
@@ -94,7 +90,9 @@ metadata:
 spec:
   rules:
     - hosts: [__CLOUDOS_HOST__]
-      pathPrefixes: ["/"]
+  scalingMetric:
+    concurrency: { targetValue: 100 }
+  timeouts: { readiness: 60s }
   target:
     service: cloudos
     port: 80
@@ -109,20 +107,25 @@ spec:
     name: cloudos
   minReplicaCount: 0
   maxReplicaCount: 1
-  pollingInterval: 1
-  cooldownPeriod: 2
+  pollingInterval: 5
+  cooldownPeriod: 900
   triggers:
     - type: external-push
       metadata:
-        scalerAddress: keda-add-ons-http-external-scaler.keda.svc.cluster.local:9090
+        scalerAddress: __SCALER_ADDRESS__
+        interceptorRoute: cloudos
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: cloudos
-  namespace: cloudos
+  namespace: __KEDA_NAMESPACE__
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: fleet-web
+  tls:
+    - hosts: [__CLOUDOS_HOST__]
   rules:
     - host: __CLOUDOS_HOST__
       http:
@@ -133,4 +136,4 @@ spec:
               service:
                 name: keda-add-ons-http-interceptor-proxy
                 port:
-                  number: 8080
+                  name: proxy
