@@ -5,8 +5,12 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 dist=$(realpath "${1:?pass the dist directory}")
 scratch=$(mktemp -d)
 container=
+failed=1
 cleanup() {
-  if [[ -n $container ]]; then docker rm -f "$container" >/dev/null || true; fi
+  if [[ -n $container ]]; then
+    if (( failed )); then docker logs "$container" >&2 || true; fi
+    docker rm -f "$container" >/dev/null || true
+  fi
   rm -rf -- "$scratch"
 }
 trap cleanup EXIT
@@ -20,15 +24,21 @@ CLOUDOS_HOST=desk.example SERVER_NODE=example-node KEDA_NAMESPACE=keda \
   NGINX_ALPINE_DIGEST="${pinned##*@}" OUTPUT_DIR="$scratch/rendered" \
   "$here/build-configmap.sh"
 
+docker run --rm \
+  --user 101:101 --read-only --cap-drop=ALL --security-opt no-new-privileges \
+  --tmpfs /tmp:uid=101,gid=101,mode=0700 \
+  --mount "type=bind,src=$here/nginx.conf,dst=/etc/nginx/nginx.conf,readonly" \
+  --mount "type=bind,src=$scratch/defaults,dst=/etc/nginx/defaults,readonly" \
+  --entrypoint nginx nginx:alpine -t -c /etc/nginx/nginx.conf >/dev/null
 container=$(docker run -d \
   --user 101:101 --read-only --cap-drop=ALL --security-opt no-new-privileges \
   --tmpfs /tmp:uid=101,gid=101,mode=0700 --publish 127.0.0.1::8080 \
   --mount "type=bind,src=$dist,dst=/usr/share/nginx/html,readonly" \
-  --mount "type=bind,src=$here/nginx.conf,dst=/etc/nginx/cloudos/nginx.conf,readonly" \
+  --mount "type=bind,src=$here/nginx.conf,dst=/etc/nginx/nginx.conf,readonly" \
   --mount "type=bind,src=$scratch/defaults,dst=/etc/nginx/defaults,readonly" \
-  --entrypoint nginx nginx:alpine -c /etc/nginx/cloudos/nginx.conf -g 'daemon off;')
+  --entrypoint nginx nginx:alpine -g 'daemon off;')
 url="http://$(docker port "$container" 8080/tcp)"
-if ! curl -fsS --max-time 3 --retry 10 --retry-delay 1 --retry-connrefused "$url/" -o "$scratch/body"; then
+if ! curl -fsS --max-time 3 --retry 10 --retry-delay 1 --retry-connrefused --retry-all-errors "$url/" -o "$scratch/body"; then
   docker logs "$container"
   exit 1
 fi
@@ -57,3 +67,4 @@ grep -iE '^cache-control: *no-store([[:space:]]|$)' "$scratch/headers"
 echo 'Nested route, terminal.html and uncached defaults.json are served correctly.'
 
 DESKTOP_URL="$url/" node tests/webkit-screenshots.mjs
+failed=0
