@@ -5,9 +5,9 @@
 import { colors } from '🍎/configs/theme/colors.config.ts';
 import { wallpapers_config, type WallpaperID } from '🍎/configs/wallpapers/wallpaper.config.ts';
 import { connect, onConnectionFailure, readFile, writeFile, BezHandsError } from '🍎/lib/bezhands/client.ts';
-import { DESK_PATH, parseDesk, planSync, sameContent, serializeDesk, type Desk, type Place } from '🍎/lib/bezhands/desk.ts';
+import { DESK_PATH, mergeDesk, parseDesk, planSync, sameContent, serializeDesk, type Desk } from '🍎/lib/bezhands/desk.ts';
 import { completeSignIn, isSignedIn, signIn, signOut } from '🍎/lib/bezhands/session.ts';
-import { persisted } from './persisted.svelte.ts';
+import { applyRegistry, deskExtras, registry } from './registry.svelte';
 import { preferences } from './preferences.svelte.ts';
 
 export const connection = $state({
@@ -15,12 +15,6 @@ export const connection = $state({
 	message: '',
 	desk_machine: localStorage.getItem('cloudos:desk-machine') ?? '',
 	desk_message: '',
-});
-
-/** Dock order and window places: carried in the desk for the apps that use them. */
-export const desk_extras = persisted('cloudos:desk-extras', {
-	dock: null as string[] | null,
-	layout: {} as Record<string, Place>,
 });
 
 const BASE_KEY = 'cloudos:desk-base';
@@ -36,10 +30,11 @@ function localDesk(): Desk {
 	return {
 		v: 1,
 		rev: base?.rev ?? 0,
-		dock: desk_extras.dock ? [...desk_extras.dock] : null,
+		sites: Object.fromEntries(Object.entries(registry.sites).map(([id, site]) => [id, { ...site }])),
+		dock: registry.storedOrder ? [...registry.storedOrder] : null,
 		wallpaper: preferences.wallpaper,
 		theme: { scheme: preferences.theme.scheme, primaryColor: preferences.theme.primaryColor },
-		layout: { ...desk_extras.layout },
+		layout: { ...deskExtras.layout },
 	};
 }
 
@@ -49,8 +44,8 @@ function apply(desk: Desk) {
 	if (t && (t.scheme === 'light' || t.scheme === 'dark') && t.primaryColor in colors) {
 		preferences.theme = { scheme: t.scheme, primaryColor: t.primaryColor as keyof typeof colors };
 	}
-	desk_extras.dock = desk.dock;
-	desk_extras.layout = desk.layout;
+	applyRegistry(desk.sites, desk.dock);
+	deskExtras.layout = desk.layout;
 }
 
 async function readRemote(machine: string): Promise<string | null> {
@@ -76,8 +71,8 @@ export async function syncDesk(): Promise<void> {
 	syncing = true;
 	try {
 		for (let attempt = 0; attempt < 3; attempt++) {
-			const plan = planSync(base, localDesk(), await readRemote(machine));
-			if (plan.action === 'pull') apply(plan.desk);
+			const before = localDesk();
+			const plan = planSync(base, before, await readRemote(machine));
 			if (plan.action === 'push') {
 				try {
 					await writeFile(machine, DESK_PATH, serializeDesk(plan.desk), plan.expected);
@@ -87,6 +82,10 @@ export async function syncDesk(): Promise<void> {
 					throw e;
 				}
 			}
+			if (connection.desk_machine !== machine || connection.status !== 'ready') return;
+			const latest = localDesk();
+			const applied = mergeDesk(before, latest, plan.desk);
+			if (!sameContent(latest, applied)) apply(applied);
 			remember(plan.desk);
 			connection.desk_message = '';
 			return;

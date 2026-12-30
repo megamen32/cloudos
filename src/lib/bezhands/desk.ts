@@ -3,9 +3,11 @@
 // same file; every write names the exact text it replaces, so two devices
 // never overwrite each other. Pure decisions only.
 
+import { mergeSites, parseSites, type Sites } from '../site-apps/registry.ts';
+
 export const DESK_PATH = '.config/cloudos/desk.json';
 
-export const DESK_KEYS = ['dock', 'wallpaper', 'theme', 'layout'] as const;
+export const DESK_KEYS = ['sites', 'dock', 'wallpaper', 'theme', 'layout'] as const;
 export type DeskKey = (typeof DESK_KEYS)[number];
 
 export type Place = { x: number; y: number; w: number; h: number };
@@ -14,6 +16,7 @@ export type Desk = {
 	v: 1;
 	/** Grows by one with every write; tells which copy is newer. */
 	rev: number;
+	sites: Sites;
 	dock: string[] | null;
 	wallpaper: string | null;
 	theme: { scheme: string; primaryColor: string } | null;
@@ -21,7 +24,7 @@ export type Desk = {
 };
 
 export function emptyDesk(): Desk {
-	return { v: 1, rev: 0, dock: null, wallpaper: null, theme: null, layout: {} };
+	return { v: 1, rev: 0, sites: {}, dock: null, wallpaper: null, theme: null, layout: {} };
 }
 
 /** Unknown or broken text is no desk; the caller decides what to do. */
@@ -33,6 +36,7 @@ export function parseDesk(text: string | null): Desk | null {
 		return {
 			v: 1,
 			rev: raw.rev,
+			sites: parseSites(raw.sites),
 			dock: Array.isArray(raw.dock) ? raw.dock.map(String) : null,
 			wallpaper: typeof raw.wallpaper === 'string' ? raw.wallpaper : null,
 			theme:
@@ -48,8 +52,8 @@ export function parseDesk(text: string | null): Desk | null {
 
 /** One line, so a whole-file replace is an exact compare-and-swap. */
 export function serializeDesk(desk: Desk): string {
-	const { v, rev, dock, wallpaper, theme, layout } = desk;
-	return JSON.stringify({ v, rev, dock, wallpaper, theme, layout });
+	const { v, rev, sites, dock, wallpaper, theme, layout } = desk;
+	return JSON.stringify({ v, rev, sites, dock, wallpaper, theme, layout });
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -58,7 +62,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function mergeDesk(base: Desk, local: Desk, remote: Desk): Desk {
 	const out: Desk = { ...remote };
 	for (const key of DESK_KEYS) {
-		if (!same(base[key], local[key])) (out as any)[key] = local[key];
+		if (key === 'sites') out.sites = mergeSites(base.sites, local.sites, remote.sites);
+		else if (!same(base[key], local[key])) (out as any)[key] = local[key];
 	}
 	return out;
 }
@@ -82,6 +87,11 @@ export function planSync(base: Desk | null, local: Desk, remote_text: string | n
 	if (!remote) {
 		// No file yet, or one this version cannot read: start it from this device.
 		return { action: 'push', desk: { ...local, rev: 1 }, expected: remote_text };
+	}
+	if (!base) {
+		const sites = { ...local.sites, ...remote.sites };
+		const joined = { ...remote, sites };
+		if (!same(sites, remote.sites)) return { action: 'push', desk: { ...joined, rev: remote.rev + 1 }, expected: remote_text };
 	}
 	const edited = base ? !sameContent(base, local) : false;
 	if (!edited) {

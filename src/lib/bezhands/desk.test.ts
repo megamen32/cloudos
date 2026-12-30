@@ -44,3 +44,13 @@ test('plan', () => {
 	const both = planSync(a, edited, b_text);
 	assert.equal(both.desk.wallpaper, 'bay');
 });
+
+test('joining an existing desk preserves sites added before connecting', () => {
+	const url = 'https://example.test/';
+	const sites = { ['site:' + url]: { url, title: 'Документы', icon: null, mode: 'local' as const } };
+	const remote = desk({ rev: 3, dock: ['settings', 'browser'] });
+	const expected = serializeDesk(remote);
+	assert.deepEqual(planSync(null, desk({ sites }), expected), {
+		action: 'push', desk: { ...remote, sites, rev: 4 }, expected,
+	});
+});

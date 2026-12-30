@@ -1,12 +1,13 @@
 <script lang="ts">
-	import { appIds, chooseWindow, desktop, dispatch, workspace } from '🍎/state/apps.svelte';
+	import { chooseWindow, desktop, dispatch, workspace } from '🍎/state/apps.svelte';
+	import { getApp, registry } from '🍎/state/registry.svelte';
 	import { atSide, candidates } from './layout';
 	import { opposite, placedRect, rectStyle, splitAt } from './geometry';
 	import Window from './Window.svelte';
 	import WindowPicker from './WindowPicker.svelte';
 
 	let area = $state<HTMLElement>();
-	const layout = $derived(workspace.layout);
+	const layout = $derived({ ...workspace.layout, order: workspace.layout.order.filter(getApp) });
 	const left = $derived(atSide(layout, 'left'));
 	const right = $derived(atSide(layout, 'right'));
 	const paired = $derived(
@@ -108,11 +109,11 @@
 		onkeydown={keyResize}
 	></div>
 
-	{#if picker}
+	{#if picker && getApp(picker.anchor)}
 		<WindowPicker
 			side={picker.side}
 			rect={placedRect(picker.side, desktop, ratio)}
-			groups={candidates(layout, appIds, picker.anchor)}
+			groups={candidates(layout, registry.order, picker.anchor)}
 			choose={chooseWindow}
 			cancel={cancelPicker}
 		/>

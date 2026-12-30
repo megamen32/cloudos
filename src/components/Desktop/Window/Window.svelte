@@ -1,22 +1,40 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { apps_config } from '🍎/configs/apps/apps-config';
+	import { getApp, registry } from '🍎/state/registry.svelte';
+	import { MODES, modeOf } from '🍎/lib/site-apps/registry';
+	import type { FrameState } from '🍎/lib/site-apps/frame';
 	import {
-		appIds, desktop, dispatch, hideWindow, placeWindow, workspace,
+		desktop, dispatch, hideWindow, placeWindow, workspace,
 	} from '🍎/state/apps.svelte';
 	import type { AppID } from '🍎/state/apps.svelte';
-	import AppNexus from '../../apps/AppNexus.svelte';
+	import SiteWindow from '../../apps/Site/SiteWindow.svelte';
+	import Settings from '../../apps/Settings/Settings.svelte';
 	import TrafficLights from './TrafficLights.svelte';
 	import { fitRect, initialRect, moveRect, placedRect, rectStyle, resizeRect, snapAt } from './geometry';
 	import type { Edge, Point, Rect } from './geometry';
 
 	const { appId, area, z, hidden }: { appId: AppID; area: HTMLElement; z: number; hidden: boolean } = $props();
+	const app = $derived(getApp(appId));
+	const title = $derived(app?.title ?? '');
+	const isSite = $derived(appId === 'browser' || !!registry.sites[appId]);
+	const modeLabels = { local: 'Local', dom: 'DOM', screen: 'Экран' };
+	let frameState: FrameState | null = $state(null);
+	let browser: SiteWindow | undefined = $state();
+	const currentMode = $derived(frameState?.mode ?? 'local');
+
+	function selectMode(event: Event) {
+		const select = event.currentTarget as HTMLSelectElement;
+		const mode = modeOf(select.value);
+		select.value = currentMode;
+		if (mode && mode !== currentMode) browser?.setMode(mode);
+	}
+
 	const edges: Edge[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 	const active = $derived(desktop.active === appId);
 	const entry = $derived(workspace.layout.windows[appId]);
 	const placement = $derived(entry.placement);
 	const floating = $derived(
-		entry.floating ?? initialRect(apps_config[appId], desktop, appIds.indexOf(appId)),
+		entry.floating ?? initialRect(app ?? { width: 900, height: 610 }, desktop, registry.order.indexOf(appId)),
 	);
 	let temporary = $state<Rect | null>(null);
 	const rect = $derived(
@@ -46,7 +64,7 @@
 
 	function start(e: PointerEvent, edge?: Edge) {
 		if (desktop.compact || gesture || desktop.gesture || e.button !== 0 || !e.isPrimary) return;
-		if (!edge && (e.target as HTMLElement).closest('button')) return;
+		if (!edge && (e.target as HTMLElement).closest('button, select')) return;
 		gesture = { pointerId: e.pointerId, start: point(e), from: rect, restore: floating, edge };
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 		if (edge) e.preventDefault();
@@ -91,7 +109,7 @@
 	}
 
 	function doubleClick(e: MouseEvent) {
-		if (!(e.target as HTMLElement).closest('button')) toggleMaximize();
+		if (!(e.target as HTMLElement).closest('button, select')) toggleMaximize();
 	}
 </script>
 
@@ -102,7 +120,7 @@
 	class:compact={desktop.compact}
 	data-window={appId}
 	data-placement={desktop.compact ? 'maximized' : temporary ? 'floating' : placement}
-	aria-label={apps_config[appId].title}
+	aria-label={title}
 	{hidden}
 	tabindex="-1"
 	style={rectStyle(rect)}
@@ -124,10 +142,29 @@
 			onminimize={() => hideWindow(appId, 'minimize')}
 			onmaximize={toggleMaximize}
 		/>
-		<strong>{apps_config[appId].title}</strong>
+		<strong>{title}</strong>
+		{#if isSite}
+			<select aria-label="Режим просмотра" value={currentMode} onchange={selectMode} disabled={!frameState?.page || frameState.loading}>
+				{#each MODES as mode}
+					<option value={mode} disabled={mode !== currentMode && !frameState?.modes.includes(mode)}>{modeLabels[mode]}</option>
+				{/each}
+			</select>
+		{/if}
 	</header>
 	<div class="content">
-		<AppNexus app_id={appId} is_being_dragged={desktop.gesture !== null} />
+		{#if isSite}
+			<SiteWindow id={appId} {title} onstate={(state) => (frameState = state)} bind:this={browser} />
+		{:else if appId === 'terminal'}
+			{#await import('../../apps/Terminal/Terminal.svelte') then { default: Terminal }}
+				<Terminal />
+			{/await}
+		{:else if appId === 'wallpapers'}
+			{#await import('../../apps/WallpaperApp/WallpaperSelectorApp.svelte') then { default: WallpaperSelector }}
+				<WallpaperSelector />
+			{/await}
+		{:else if appId === 'settings'}
+			<Settings />
+		{/if}
 	</div>
 	{#if !desktop.compact && (placement === 'floating' || temporary)}
 		{#each edges as edge (edge)}
@@ -175,6 +212,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	select { justify-self: end; min-height: 30px; border: 1px solid var(--window-line); border-radius: 6px; cursor: pointer; }
 	.content {
 		flex: 1;
 		min-height: 0;

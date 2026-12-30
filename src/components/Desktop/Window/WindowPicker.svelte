@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { apps_config } from '🍎/configs/apps/apps-config';
-	import { asset } from '🍎/lib/assets';
+	import { getApp } from '🍎/state/registry.svelte';
 	import type { AppID } from '🍎/state/apps.svelte';
 	import { rectStyle } from './geometry';
 	import type { Rect, Side } from './geometry';
@@ -17,10 +16,13 @@
 {#snippet cards(group: AppID[])}
 	<div class="cards">
 		{#each group as id (id)}
-			<button type="button" onclick={() => choose(id)}>
-				<img src={asset(`app-icons/${id}.svg`)} alt="" />
-				{apps_config[id].title}
-			</button>
+			{@const app = getApp(id)}
+			{#if app}
+				<button type="button" onclick={() => choose(id)}>
+					<img src={app.icon} alt="" referrerpolicy="no-referrer" />
+					{app.title}
+				</button>
+			{/if}
 		{/each}
 	</div>
 {/snippet}
