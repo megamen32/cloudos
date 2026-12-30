@@ -1,4 +1,5 @@
 import { asset } from '🍎/lib/assets';
+import { seedDefaultApps } from '🍎/lib/defaults';
 import type { FirstAddresses } from '🍎/lib/site-apps/first-apps';
 import {
 	addSite, appTitle, dockOrder, moveDock, parseSites, siteID, withoutSite,
@@ -16,7 +17,7 @@ const builtins: Record<BuiltinID, Builtin> = {
 	settings: { title: 'Настройки', width: 540, height: 450 },
 };
 
-const saved = persisted('cloudos:site-apps', { sites: {} as Sites });
+const saved = persisted('cloudos:site-apps', { sites: {} as Sites, defaultsInstalled: false });
 export const deskExtras = persisted('cloudos:desk-extras', { dock: null as string[] | null });
 saved.sites = parseSites(saved.sites);
 export const registry = {
@@ -35,6 +36,14 @@ export function getApp(id: AppID) {
 export function saveSite(page: Page, mode: Mode) {
 	saved.sites = addSite(saved.sites, page, mode);
 	return siteID(page.url);
+}
+
+export function installDefaultApps(apps: Page[]) {
+	const sites = seedDefaultApps(saved.sites, saved.defaultsInstalled, apps);
+	if (!sites) return;
+	saved.sites = sites;
+	saved.defaultsInstalled = true;
+	firstApps.done = true;
 }
 
 export function saveMode(id: AppID, mode: Mode) {
@@ -58,10 +67,8 @@ export function applyRegistry(sites: Sites, order: string[] | null) {
 /** The first sign-in offers the first apps once; `known` is what BezHands stated. */
 export const firstApps = persisted('cloudos:first-apps', { done: false, known: {} as FirstAddresses });
 
-export const hadAssistantSettings = localStorage.getItem('cloudos:assistant') !== null;
 export const assistantSettings = persisted('cloudos:assistant', { address: '' });
 
-export const hadBrowserSettings = localStorage.getItem('cloudos:dombrowser') !== null;
 export const browserSettings = persisted('cloudos:dombrowser', { url: '' });
 
 // Session capabilities stay inside DOMBrowser. The desktop keeps only an
