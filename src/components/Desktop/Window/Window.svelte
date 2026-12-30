@@ -18,6 +18,7 @@
 	const floating = $derived(
 		entry.floating ?? initialRect(apps_config[appId], desktop, appIds.indexOf(appId)),
 	);
+	let temporary = $state<Rect | null>(null);
 	const rect = $derived(
 		desktop.compact ? placedRect('maximized', desktop, 0.5)
 			: temporary ?? (placement === 'floating'
@@ -26,7 +27,6 @@
 	);
 
 	let element = $state<HTMLElement>();
-	let temporary = $state<Rect | null>(null);
 	let gesture: { pointerId: number; start: Point; from: Rect; restore: Rect; edge?: Edge } | null = null;
 
 	function point(e: PointerEvent): Point {
