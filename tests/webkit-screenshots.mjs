@@ -24,7 +24,9 @@ try {
 				const contains = (outer, inner) =>
 					inner.left >= outer.left - 1 && inner.right <= outer.right + 1 &&
 					inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
-				return text.width > 0 && contains(box, text) && contains(item, box) && contains(lane, box);
+				// Range height includes font metrics outside the CSS line box in WebKit.
+				return text.width > 0 && text.left >= box.left - 1 && text.right <= box.right + 1 &&
+					contains(item, box) && contains(item, text) && contains(lane, box) && contains(lane, text);
 			});
 			assert.ok(fits, `Dock label clipped at ${width}px (${scheme})`);
 
