@@ -130,7 +130,7 @@ onConnectionFailure((e) => {
 /** Called once at start: finishes a sign-in redirect and checks the hub. */
 export async function startConnection() {
 	const done = await completeSignIn().catch((e) => ({ ok: false as const, message: String(e?.message ?? e) }));
-	if (done && !done.ok) connection.message = done.message;
+	if (done && 'message' in done) connection.message = done.message;
 	if (!isSignedIn()) return;
 	connection.status = 'ready';
 	try {
