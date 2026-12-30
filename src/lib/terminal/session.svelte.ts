@@ -3,7 +3,7 @@ import { connection } from '../../state/connection.svelte.ts';
 import { commandTransport } from '../bezhands/terminal.ts';
 import { appendSnapshot, MAX_HISTORY, MAX_TRANSCRIPT, terminalText, type Receipt } from './command.ts';
 
-type Running = { receipt: Receipt | null; stopping: boolean; preview: string };
+type Running = { receipt: Receipt | null; stopping: boolean; submitting: boolean; preview: string; command: string; operation: string };
 type Session = {
 	cwd: string;
 	running: Running | null;
@@ -51,10 +51,11 @@ function recover(machine: string): Pick<Session, 'cwd' | 'running'> {
 	try {
 		const saved = JSON.parse(sessionStorage.getItem(storageKey(machine)) ?? 'null');
 		const receipt = saved?.receipt;
+		const pending = typeof saved?.command === 'string' && typeof saved?.operation === 'string';
 		return {
 			cwd: typeof saved?.cwd === 'string' ? saved.cwd : '',
-			running: typeof receipt?.id === 'string' && typeof receipt.marker === 'string'
-				? { receipt, stopping: false, preview: '' } : null,
+			running: (pending || (typeof receipt?.id === 'string' && typeof receipt.marker === 'string'))
+				? { receipt: receipt ?? null, stopping: false, submitting: false, preview: '', command: saved.command ?? '', operation: saved.operation ?? '' } : null,
 		};
 	} catch {
 		return { cwd: '', running: null };
@@ -66,6 +67,8 @@ function save(machine: string, session: Session) {
 		sessionStorage.setItem(storageKey(machine), JSON.stringify({
 			cwd: session.cwd,
 			receipt: session.running?.receipt ?? null,
+			command: session.running?.command ?? null,
+			operation: session.running?.operation ?? null,
 		}));
 	} catch {
 		// In private mode the in-memory session still survives window closure.
@@ -97,24 +100,31 @@ function message(error: unknown) {
 
 export async function submit(machine: string, command: string) {
 	const session = getSession(machine);
-	if (session.running || !command.trim()) return;
-	session.running = { receipt: null, stopping: false, preview: '' };
-	const running = session.running;
+	if (!command.trim()) return;
+	if (session.running) {
+		if (!session.running.receipt && session.running.command) command = session.running.command;
+		else return;
+	}
+	const running = session.running ??= { receipt: null, stopping: false, submitting: false, preview: '', command, operation: crypto.randomUUID() };
+	if (!running.command) { running.command = command; running.operation = crypto.randomUUID(); }
+	running.submitting = true;
+	save(machine, session);
 	session.error = '';
 	session.readError = '';
 	session.history = [...session.history, command].slice(-MAX_HISTORY);
 	if (session.log && !session.log.endsWith('\n')) write(session, '\n');
 	write(session, `$ ${command}\n`);
 	try {
-		const receipt = await commandTransport.start(machine, command, session.cwd, crypto.randomUUID());
+		const receipt = await commandTransport.start(machine, running.command, session.cwd, running.operation);
 		if (session.running !== running) return;
 		running.receipt = receipt;
+		running.submitting = false;
 		save(machine, session);
 		if (running.stopping) await stop(machine);
 		await refresh(machine);
 	} catch (error) {
 		if (session.running !== running) return;
-		session.running = null;
+		running.submitting = false;
 		session.error = message(error);
 	}
 }

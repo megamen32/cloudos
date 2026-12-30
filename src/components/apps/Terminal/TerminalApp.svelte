@@ -167,7 +167,11 @@
 				oninput={() => { cursor = null; }}
 			/>
 			{#if session?.running}
-				<button type="button" disabled={session.running.stopping} onclick={() => stop(selected.id)}>Стоп</button>
+				{#if !session.running.receipt}
+					<button type="button" disabled={session.running.submitting} onclick={() => submit(selected.id, session.running.command)}>Повторить отправку</button>
+				{:else}
+					<button type="button" disabled={session.running.stopping} onclick={() => stop(selected.id)}>Стоп</button>
+				{/if}
 			{:else}
 				<button type="submit" disabled={!selected.online || !draft.trim()}>Ввод</button>
 			{/if}
