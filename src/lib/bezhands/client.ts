@@ -118,8 +118,13 @@ async function targetTool(target: string, tool: string, args: Record<string, unk
 	return execPayload(toolPayload(result));
 }
 
+/** Machine and child cards as BezHands states them; one may carry an app's page. */
+export async function discoverCards(): Promise<unknown[]> {
+	return (await hubTool('discover', {}))?.servers ?? [];
+}
+
 export async function listComputers(): Promise<Computer[]> {
-	return parseComputers(await hubTool('discover', {}));
+	return parseComputers({ servers: await discoverCards() });
 }
 
 const MAX_FILE = 4 << 20;

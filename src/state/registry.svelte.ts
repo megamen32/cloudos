@@ -1,4 +1,5 @@
 import { asset } from '🍎/lib/assets';
+import type { FirstAddresses } from '🍎/lib/site-apps/first-apps';
 import {
 	addSite, dockOrder, moveDock, parseSites, siteID, withoutSite,
 	type AppID, type BuiltinID, type Mode, type Page, type Sites,
@@ -53,6 +54,9 @@ export function applyRegistry(sites: Sites, order: string[] | null) {
 	saved.sites = sites;
 	deskExtras.dock = order;
 }
+
+/** The first sign-in offers the first apps once; `known` is what BezHands stated. */
+export const firstApps = persisted('cloudos:first-apps', { done: false, known: {} as FirstAddresses });
 
 export const browserSettings = persisted('cloudos:dombrowser', { url: '' });
 

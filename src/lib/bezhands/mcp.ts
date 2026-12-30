@@ -140,6 +140,14 @@ export function parseComputers(payload: unknown): Computer[] {
 		.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 }
 
+/** "3 машины на связи" for the menu bar; short drops the tail where the bar is narrow. */
+export function machinesLabel(count: number, short = false): string {
+	const ten = count % 10;
+	const hundred = count % 100;
+	const word = ten === 1 && hundred !== 11 ? 'машина' : ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? 'машины' : 'машин';
+	return `${count} ${word}${short ? '' : ' на связи'}`;
+}
+
 /** shell:<host> runs commands; file:<host> is its paired file surface. */
 export function fileTarget(machine: string): string {
 	return `file:${machine.replace(/^(shell|file):/, '')}`;

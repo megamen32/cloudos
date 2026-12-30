@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { listComputers, type Computer } from '🍎/lib/bezhands/client';
+	import { chosenPages, offerRows, type OfferRow } from '🍎/lib/site-apps/first-apps';
 	import { browserEndpoint } from '🍎/lib/site-apps/frame';
 	import { chooseDeskMachine, connection, login, logout } from '🍎/state/connection.svelte';
-	import { browserSettings } from '🍎/state/registry.svelte';
+	import { browserSettings, firstApps, registry, saveSite } from '🍎/state/registry.svelte';
 
 	let address = $state('');
 	let message = $state('');
+	let notice = $state('');
 	let machines = $state<Computer[]>([]);
 	let loadError = $state('');
+	let rows = $state<OfferRow[]>([]);
 	$effect(() => { address = browserSettings.url; });
+	// The offer is ready once BezHands has said what it knows.
+	$effect(() => { rows = offerRows(firstApps.known); });
 
 	$effect(() => {
 		let live = true;
@@ -31,9 +36,44 @@
 		browserSettings.url = url?.href ?? '';
 		message = 'Сохранено.';
 	}
+
+	function install(event: SubmitEvent) {
+		event.preventDefault();
+		const { pages, missing } = chosenPages(rows, registry.sites);
+		if (missing.length) {
+			notice = `Проверьте адреса: ${missing.join(', ')}.`;
+			return;
+		}
+		for (const page of pages) saveSite(page, 'local');
+		notice = pages.length ? 'Приложения поставлены в Dock.' : '';
+		firstApps.done = true;
+	}
 </script>
 
 <div class="settings">
+	{#if notice}<p role="status">{notice}</p>{/if}
+
+	{#if !firstApps.done && connection.status === 'ready'}
+		<form class="offer" aria-label="Первые приложения" onsubmit={install}>
+			<h2>Первые приложения</h2>
+			<p>Поставьте на стол. Где адреса нет, введите свой.</p>
+			{#each rows as row (row.key)}
+				<div class="app">
+					<label class="pick">
+						<input type="checkbox" bind:checked={row.picked} />
+						{row.title}
+					</label>
+					<input type="url" bind:value={row.address} placeholder="Адрес" autocomplete="off"
+						aria-label={'Адрес: ' + row.title} disabled={!row.picked} />
+				</div>
+			{/each}
+			<div class="row">
+				<button>Поставить</button>
+				<button type="button" onclick={() => (firstApps.done = true)}>Позже</button>
+			</div>
+		</form>
+	{/if}
+
 	<form onsubmit={save}>
 		<label for="browser-address">Адрес браузера</label>
 		<div class="row">
@@ -67,10 +107,15 @@
 	.settings { display: grid; align-content: start; gap: 18px; padding: 14px; }
 	form, section { display: grid; gap: 7px; justify-items: start; }
 	section { padding-top: 12px; border-top: 1px solid var(--window-line); }
+	.offer { width: 100%; padding-bottom: 12px; border-bottom: 1px solid var(--window-line); }
 	h2, label { font-size: .95rem; font-weight: 600; }
+	p { font-size: .85rem; }
 	.row { display: flex; width: 100%; gap: 6px; }
+	.app { display: flex; align-items: center; width: 100%; gap: 8px; }
+	.pick { display: flex; align-items: center; gap: 5px; min-width: 7.2em; }
+	.app input[type='url'] { flex: 1; }
 	input, select, button { min-height: 34px; min-width: 0; border: 1px solid var(--window-line); border-radius: 6px; padding: 4px 8px; }
 	input { flex: 1; }
+	input[type='checkbox'] { min-height: 0; flex: none; width: 15px; height: 15px; margin: 0; padding: 0; }
 	button { background: var(--window-bar); cursor: pointer; }
-	p { font-size: .85rem; }
 </style>

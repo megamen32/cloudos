@@ -16,10 +16,13 @@ export function browserEndpoint(value: string): URL | null {
 	return url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ? url : null;
 }
 
-export function viewerURL(endpoint: URL, host: string, instance: string): string {
+// The first page travels with the window address, so the browser can open the
+// window as the owner's own session before it answers.
+export function viewerURL(endpoint: URL, host: string, instance: string, page?: string): string {
 	const url = new URL(endpoint);
 	url.searchParams.set('embed', host);
 	url.searchParams.set('instance', instance);
+	if (page) url.searchParams.set('url', page);
 	return url.href;
 }
 
