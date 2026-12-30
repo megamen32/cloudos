@@ -14,6 +14,9 @@ test('проверяем адрес исполнителя и параметры
 	assert.equal(entry.origin, 'https://browser.example');
 	assert.equal(entry.searchParams.get('embed'), 'https://desk.example');
 	assert.equal(entry.searchParams.get('instance'), 'scope');
+	const page = new URL(viewerURL(new URL('https://browser.example/'), 'https://desk.example', 'scope', 'https://site.example/a?b=1'));
+	assert.equal(page.searchParams.get('url'), 'https://site.example/a?b=1');
+	assert.equal(new URL(viewerURL(new URL('https://browser.example/'), 'https://desk.example', 'scope')).searchParams.get('url'), null);
 });
 
 test('сообщения привязаны к экземпляру окна', () => {
