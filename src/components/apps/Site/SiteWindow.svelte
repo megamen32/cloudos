@@ -113,7 +113,9 @@
 			<input bind:value={draft} oninput={() => { edit = true; }} type="text" inputmode="url"
 				aria-label="Адрес сайта" placeholder="Адрес сайта" autocapitalize="off" autocomplete="off" spellcheck="false" />
 			<button disabled={!endpoint}>Открыть</button>
-			<button type="button" onclick={pin} disabled={!page || !!pinned}>{pinned ? 'Уже в Dock' : 'На главную'}</button>
+			<button type="button" class="pin" onclick={pin} disabled={!page || !!pinned}>
+				{pinned ? 'Закреплено в Dock' : 'Закрепить в Dock'}
+			</button>
 		</form>
 	{/if}
 
@@ -152,6 +154,13 @@
 	input { flex: 1; min-width: 0; }
 	button { background: var(--window-bar); white-space: nowrap; cursor: pointer; }
 	button:disabled { opacity: .58; cursor: default; }
+	.pin:not(:disabled) { background: #126a6d; color: #fff; }
+	@media (max-width: 760px) {
+		.address { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
+		input { font-size: 16px; }
+		.address button { min-height: 40px; }
+		.pin { grid-column: 1 / -1; }
+	}
 	.empty { display: grid; justify-items: center; gap: 12px; margin: auto; padding: 12px; text-align: center; }
 	.message { padding: 6px 10px; font-size: .85rem; }
 </style>

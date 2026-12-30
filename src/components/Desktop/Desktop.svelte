@@ -2,7 +2,6 @@
 	import Dock from '../Dock/Dock.svelte';
 	import TopBar from '../TopBar/TopBar.svelte';
 	import Wallpaper from '../apps/WallpaperApp/Wallpaper.svelte';
-	import BootupScreen from './BootupScreen.svelte';
 	import WindowsArea from './Window/WindowsArea.svelte';
 
 	const isMac = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform);
@@ -25,7 +24,6 @@
 	</main>
 
 	<Wallpaper />
-	<BootupScreen />
 </div>
 
 <style>
@@ -39,6 +37,7 @@
 		width: 100%;
 
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr) auto;
 	}
 </style>

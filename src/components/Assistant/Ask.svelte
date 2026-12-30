@@ -1,16 +1,22 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { deskTools, type Turn, type Tool } from '🍎/lib/assistant/desk';
 	import type { assistantAddress } from '🍎/lib/assistant/policy';
 
 	const { address }: { address: NonNullable<ReturnType<typeof assistantAddress>> } = $props();
 	let launcher = $state<HTMLButtonElement>();
-	let status = $state<'loading' | 'ready' | 'failed'>('loading');
-	let retry = $state(0);
+	let status = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+	let attempt = $state(0);
+
+	function load() {
+		if (status !== 'idle' && status !== 'failed') return;
+		status = 'loading';
+		attempt++;
+	}
 
 	$effect(() => {
 		const button = launcher;
-		if (!button) return;
-		void retry;
+		if (!button || !attempt) return;
 		const lifetime = new AbortController();
 		const script: HTMLScriptElement & { siteAssistantHost?: {
 			launcher: HTMLButtonElement;
@@ -23,7 +29,6 @@
 			status = 'failed';
 			lifetime.abort();
 		};
-		status = 'loading';
 		const timeout = setTimeout(fail, 15_000);
 		script.src = address.src;
 		script.async = true;
@@ -32,7 +37,11 @@
 		script.dataset.storage = script.dataset.analytics = 'off';
 		script.siteAssistantHost = {
 			launcher: button, signal: lifetime.signal, tools: deskTools,
-			ready: () => { clearTimeout(timeout); status = 'ready'; },
+			ready: () => {
+				clearTimeout(timeout);
+				status = 'ready';
+				void tick().then(() => { if (!lifetime.signal.aborted) button.click(); });
+			},
 		};
 		script.onerror = fail;
 		script.addEventListener('site-assistant:installed', fail);
@@ -42,11 +51,11 @@
 </script>
 
 <button type="button" bind:this={launcher} disabled={status === 'loading'}
-	aria-expanded="false" onclick={() => { if (status === 'failed') retry++; }}>
-	Попросить
+	aria-expanded="false" onclick={load}>
+	{status === 'loading' ? 'Подключаем…' : 'Попросить'}
 </button>
 {#if status === 'failed'}
-	<span class="failure" role="status">Помощник не ответил. Нажмите ещё раз.</span>
+	<span class="failure" role="status">Помощник недоступен. Нажмите «Попросить» ещё раз.</span>
 {/if}
 
 <style>

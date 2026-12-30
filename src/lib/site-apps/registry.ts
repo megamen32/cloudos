@@ -96,8 +96,14 @@ export function withoutSite(sites: Sites, id: AppID): Sites {
 	return next;
 }
 
+export function appTitle(title: string): string {
+	return title === 'GrepMesh' ? 'Найти файл' : title;
+}
+
 export function dockOrder(order: string[] | null, sites: Sites): AppID[] {
-	const known = new Set<AppID>([...builtinIds, ...Object.keys(sites) as AppID[]]);
+	const ids = Object.keys(sites) as (keyof Sites & AppID)[];
+	const search = ids.find((id) => sites[id].title === 'GrepMesh');
+	const known = new Set<AppID>([...(search ? [search] : []), ...builtinIds, ...ids]);
 	return [...new Set([...(order ?? []), ...known])].filter((id): id is AppID => known.has(id as AppID));
 }
 

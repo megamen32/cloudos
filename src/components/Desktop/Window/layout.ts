@@ -27,6 +27,14 @@ export const visibleWindows = <ID extends string>(layout: Layout<ID>) =>
 export const atSide = <ID extends string>(layout: Layout<ID>, side: Side) =>
 	visibleWindows(layout).find((id) => layout.windows[id]?.placement === side);
 
+/** On a phone, use both panes only while the pair (or its picker) is in front. */
+export function compactPanes<ID extends string>(layout: Layout<ID>, active?: ID, picker?: { anchor: ID; side: Side } | null) {
+	if (picker && picker.anchor === active) return [picker.anchor];
+	const left = atSide(layout, 'left');
+	const right = atSide(layout, 'right');
+	return left && right && (active === left || active === right) ? [left, right] : [];
+}
+
 export function candidates<ID extends string>(layout: Layout<ID>, ids: ID[], anchor: ID) {
 	const open = [...layout.order].reverse().filter((id) => {
 		const status = layout.windows[id]?.status;
