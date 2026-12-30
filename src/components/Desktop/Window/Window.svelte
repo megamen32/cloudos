@@ -190,7 +190,7 @@
 		box-shadow: 0 0 0 1px var(--window-line), 0 8px 26px #0003;
 	}
 	.window[hidden] { display: none; }
-	.window.active { box-shadow: 0 0 0 1px var(--window-line), 0 20px 45px #0005; }
+	.window.active { box-shadow: 0 0 0 1px var(--window-line), 0 24px 60px #0006; }
 	.window.compact { border-radius: 0; box-shadow: none; }
 
 	header {
