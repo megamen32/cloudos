@@ -10,8 +10,7 @@
 </script>
 
 <section class="grepmesh">
-        <header class="titlebar app-window-drag-handle">
-                <h1>GrepMesh</h1>
+        <header class="titlebar">
                 <span class="sub">all devices · full-text search</span>
                 <button class="reload" onclick={reload} aria-label="Reload GrepMesh">⟳</button>
         </header>
@@ -49,11 +48,6 @@
                 padding: 0.45rem 0.9rem;
                 background-color: hsla(0, 0%, 92%, 0.7);
                 border-bottom: 0.2px solid #0002;
-        }
-        .titlebar h1 {
-                margin: 0;
-                font-size: 0.9rem;
-                font-weight: 600;
         }
         .sub {
                 color: #6e6e73;

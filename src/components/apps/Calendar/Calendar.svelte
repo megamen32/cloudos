@@ -23,8 +23,6 @@
 </script>
 
 <section class="container" class:dark={preferences.theme.scheme === 'dark'}>
-	<header class="app-window-drag-handle titlebar"></header>
-
 	<section class="main-area">
 		<div class="calendar-header">
 			<div>
@@ -57,7 +55,7 @@
 
 <style>
 	.container {
-		--title-bar-height: 2.5rem;
+		height: 100%;
 
 		background-color: var(--system-color-light);
 
@@ -72,23 +70,10 @@
 		}
 	}
 
-	.titlebar {
-		padding: 1rem 1rem;
-
-		width: 100%;
-		height: var(--title-bar-height);
-
-		position: absolute;
-		top: 0;
-		left: 0;
-	}
-
 	.main-area {
 		color: var(--system-color-light-contrast);
 
-		margin-top: var(--title-bar-height);
-
-		height: calc(100% - var(--title-bar-height));
+		height: 100%;
 		width: 100%;
 
 		overflow: hidden;

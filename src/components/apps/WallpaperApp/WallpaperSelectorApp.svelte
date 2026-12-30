@@ -6,10 +6,6 @@
 </script>
 
 <section class="container">
-	<header class="titlebar app-window-drag-handle">
-		<span>Обои</span>
-	</header>
-
 	<section class="main-area">
 		<section class="selected-wallpaper-section">
 			<div class="image" style:background-image="url('{current[preferences.theme.scheme]}')"></div>
@@ -48,32 +44,11 @@
 
 		border-radius: inherit;
 
-		display: grid;
-		grid-template-rows: auto 1fr;
-
 		min-height: auto;
 		height: 100% !important;
 		max-height: 100%;
 
 		overflow-y: hidden;
-	}
-
-	.titlebar {
-		display: flex;
-		justify-content: center;
-
-		padding: 0.9rem 1rem;
-
-		width: 100%;
-
-		border-bottom: solid 0.9px hsla(var(--system-color-dark-hsl), 0.3);
-
-		span {
-			color: hsla(var(--system-color-dark-hsl), 0.8);
-			font-weight: 500;
-			font-size: 0.9rem;
-			letter-spacing: 0.5px;
-		}
 	}
 
 	.main-area {

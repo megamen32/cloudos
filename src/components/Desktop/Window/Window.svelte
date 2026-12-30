@@ -1,195 +1,196 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { apps_config } from '🍎/configs/apps/apps-config';
 	import {
-		bounds,
-		BoundsFrom,
-		Compartment,
-		ControlFrom,
-		controls,
-		disabled,
-		draggable,
-		events,
-		position,
-	} from '@neodrag/svelte';
-	import { onMount, untrack } from 'svelte';
-	import { sineInOut } from 'svelte/easing';
-	import { elevation } from '🍎/actions';
-	import { apps_config } from '🍎/configs/apps/apps-config.ts';
-	import { rand_int } from '🍎/helpers/random.ts';
-	import { sleep } from '🍎/helpers/sleep';
-	import { apps, type AppID } from '🍎/state/apps.svelte.ts';
-	import { preferences } from '🍎/state/preferences.svelte.ts';
-
+		appIds, desktop, dispatch, hideWindow, placeWindow, workspace,
+	} from '🍎/state/apps.svelte';
+	import type { AppID } from '🍎/state/apps.svelte';
 	import AppNexus from '../../apps/AppNexus.svelte';
 	import TrafficLights from './TrafficLights.svelte';
+	import { fitRect, initialRect, moveRect, placedRect, rectStyle, resizeRect, snapAt } from './geometry';
+	import type { Edge, Point, Rect } from './geometry';
 
-	const { app_id }: { app_id: AppID } = $props();
+	const { appId, area, z, hidden }: { appId: AppID; area: HTMLElement; z: number; hidden: boolean } = $props();
+	const edges: Edge[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+	const active = $derived(desktop.active === appId);
+	const entry = $derived(workspace.layout.windows[appId]);
+	const placement = $derived(entry.placement);
+	const floating = $derived(
+		entry.floating ?? initialRect(apps_config[appId], desktop, appIds.indexOf(appId)),
+	);
+	const rect = $derived(
+		desktop.compact ? placedRect('maximized', desktop, 0.5)
+			: temporary ?? (placement === 'floating'
+				? fitRect(floating, desktop)
+				: placedRect(placement, desktop, desktop.splitPreview ?? workspace.layout.split)),
+	);
 
-	let dragging_enabled = $state(true);
+	let element = $state<HTMLElement>();
+	let temporary = $state<Rect | null>(null);
+	let gesture: { pointerId: number; start: Point; from: Rect; restore: Rect; edge?: Edge } | null = null;
 
-	let is_maximized = $state(false);
-	let minimized_transform = $state<string>();
+	function point(e: PointerEvent): Point {
+		const bounds = area.getBoundingClientRect();
+		return { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
+	}
 
-	let windowEl = $state<HTMLElement>();
-
-	const { height, width } = $derived(apps_config[app_id]);
-
-	const remModifier = $derived(+height * 1.2 >= window.innerHeight ? 24 : 16);
-
-	const randX = rand_int(-600, 600);
-	const randY = rand_int(-100, 100);
-
-	let defaultPosition = {
-		x: (document.body.clientWidth / 2 + randX) / 2,
-		y: (100 + randY) / 2,
-	};
-
-	const disabledComp = Compartment.of(() => disabled(!dragging_enabled));
+	function focus() {
+		dispatch({ type: 'focus', id: appId });
+	}
 
 	$effect(() => {
-		apps.active_z_index;
-
-		if (apps.active === app_id) {
-			untrack(() => (apps.z_indices[app_id] = apps.active_z_index));
+		if (active && !hidden && !desktop.picker && element && !element.contains(document.activeElement)) {
+			element.focus({ preventScroll: true });
 		}
 	});
 
-	function focusApp() {
-		apps.active = app_id;
+	function start(e: PointerEvent, edge?: Edge) {
+		if (desktop.compact || gesture || desktop.gesture || e.button !== 0 || !e.isPrimary) return;
+		if (!edge && (e.target as HTMLElement).closest('button')) return;
+		gesture = { pointerId: e.pointerId, start: point(e), from: rect, restore: floating, edge };
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		if (edge) e.preventDefault();
 	}
 
-	function windowCloseTransition(
-		el: HTMLElement,
-		{ duration = preferences.reduced_motion ? 0 : 300 }: SvelteTransitionConfig = {},
-	): SvelteTransitionReturnType {
-		const existingTransform = getComputedStyle(el).transform;
-
-		return {
-			duration,
-			easing: sineInOut,
-			css: (t) => `opacity: ${t}; transform: ${existingTransform} scale(${t})`,
-		};
+	function move(e: PointerEvent) {
+		if (!gesture || e.pointerId !== gesture.pointerId || desktop.compact) return;
+		const p = point(e);
+		const { start, from, restore, edge } = gesture;
+		if (!temporary && Math.hypot(p.x - start.x, p.y - start.y) < 4) return;
+		desktop.gesture = appId;
+		desktop.picker = null;
+		temporary = edge ? resizeRect(from, edge, start, p, desktop) : moveRect(from, restore, start, p, desktop);
+		desktop.preview = edge ? null : snapAt(p, desktop);
 	}
 
-	async function maximizeApp() {
-		if (!preferences.reduced_motion) {
-			windowEl.style.transition = 'height 0.3s ease, width 0.3s ease, transform 0.3s ease';
+	function finish(e: PointerEvent) {
+		if (!gesture || e.pointerId !== gesture.pointerId) return;
+		if (e.type === 'pointerup' && !desktop.compact) {
+			move(e);
+			if (temporary) {
+				if (desktop.preview) placeWindow(appId, desktop.preview, gesture.restore);
+				else placeWindow(appId, 'floating', temporary);
+			}
 		}
+		resetGesture();
+	}
 
-		if (!is_maximized) {
-			dragging_enabled = false;
-
-			minimized_transform = windowEl.style.transform;
-			windowEl.style.transform = `translate(0px, 0px)`;
-
-			windowEl.style.width = `100%`;
-			// windowEl.style.height = 'calc(100vh - 1.7rem - 5.25rem)';
-			windowEl.style.height = 'calc(100vh - 1.7rem)';
-		} else {
-			dragging_enabled = true;
-			windowEl.style.transform = minimized_transform;
-
-			windowEl.style.width = `${+width / remModifier}rem`;
-			windowEl.style.height = `${+height / remModifier}rem`;
+	function resetGesture() {
+		if (desktop.gesture === appId) {
+			desktop.gesture = null;
+			desktop.preview = null;
 		}
-
-		is_maximized = !is_maximized;
-
-		apps.fullscreen[app_id] = is_maximized;
-
-		await sleep(300);
-
-		if (!preferences.reduced_motion) windowEl.style.transition = '';
+		temporary = null;
+		gesture = null;
 	}
 
-	function closeApp() {
-		apps.open[app_id] = false;
-		apps.fullscreen[app_id] = false;
+	onDestroy(resetGesture);
+
+	function toggleMaximize() {
+		placeWindow(appId, placement === 'maximized' ? 'floating' : 'maximized', floating);
 	}
 
-	function onAppDragStart() {
-		focusApp();
-		apps.is_being_dragged = true;
+	function doubleClick(e: MouseEvent) {
+		if (!(e.target as HTMLElement).closest('button')) toggleMaximize();
 	}
-
-	function onAppDragEnd() {
-		apps.is_being_dragged = false;
-	}
-
-	onMount(() => windowEl?.focus());
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <section
-	role="application"
-	class="container"
-	class:dark={preferences.theme.scheme === 'dark'}
-	class:active={apps.active === app_id}
-	style:width="{+width / remModifier}rem"
-	style:height="{+height / remModifier}rem"
-	style:z-index={apps.z_indices[app_id]}
+	class="window"
+	class:active
+	class:compact={desktop.compact}
+	data-window={appId}
+	data-placement={desktop.compact ? 'maximized' : temporary ? 'floating' : placement}
+	aria-label={apps_config[appId].title}
+	{hidden}
 	tabindex="-1"
-	bind:this={windowEl}
-	{@attach draggable(() => [
-		controls({ allow: ControlFrom.selector('.app-window-drag-handle') }),
-		bounds(BoundsFrom.viewport({ bottom: -6000, top: 27.2, left: -6000, right: -6000 })),
-		disabledComp,
-		position({ default: defaultPosition }),
-		events({ onDragStart: onAppDragStart, onDragEnd: onAppDragEnd }),
-	])}
-	onclick={focusApp}
-	onkeydown={() => {}}
-	out:windowCloseTransition
+	style={rectStyle(rect)}
+	style:z-index={z}
+	bind:this={element}
+	onpointerdown={focus}
+	onfocusin={focus}
+	onpointermove={move}
+	onpointerup={finish}
+	onpointercancel={finish}
+	onlostpointercapture={finish}
 >
-	<div class="tl-container {app_id}" use:elevation={'window-traffic-lights'}>
-		<TrafficLights {app_id} on_maximize_click={maximizeApp} on_close_app={closeApp} />
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<header ondblclick={doubleClick} onpointerdown={(e) => start(e)}>
+		<TrafficLights
+			compact={desktop.compact}
+			maximized={placement === 'maximized'}
+			onclose={() => hideWindow(appId, 'close')}
+			onminimize={() => hideWindow(appId, 'minimize')}
+			onmaximize={toggleMaximize}
+		/>
+		<strong>{apps_config[appId].title}</strong>
+	</header>
+	<div class="content">
+		<AppNexus app_id={appId} is_being_dragged={desktop.gesture !== null} />
 	</div>
-
-	<AppNexus {app_id} is_being_dragged={apps.is_being_dragged} />
+	{#if !desktop.compact && (placement === 'floating' || temporary)}
+		{#each edges as edge (edge)}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div class="resize {edge}" data-edge={edge} aria-hidden="true" onpointerdown={(e) => start(e, edge)}></div>
+		{/each}
+	{/if}
 </section>
 
 <style>
-	.container {
-		--elevated-shadow: 0px 8.5px 10px rgba(0, 0, 0, 0.115), 0px 68px 80px rgba(0, 0, 0, 0.23);
+	.window {
+		position: absolute;
+		display: flex;
+		flex-direction: column;
+		border-radius: 12px;
+		background: var(--window-surface);
+		color: var(--system-color-dark);
+		box-shadow: 0 0 0 1px var(--window-line), 0 8px 26px #0003;
+	}
+	.window[hidden] { display: none; }
+	.window.active { box-shadow: 0 0 0 1px var(--window-line), 0 20px 45px #0005; }
+	.window.compact { border-radius: 0; box-shadow: none; }
 
-		width: 100%;
-		height: 100%;
-
+	header {
 		display: grid;
-		grid-template-rows: 1fr;
-
-		position: absolute;
-
-		will-change: width, height;
-
-		border-radius: 0.75rem;
-		box-shadow: var(--elevated-shadow);
-
-		cursor: default;
-
-		&.active {
-			/* // --elevated-shadow: 0px 6.7px 12px rgba(0, 0, 0, 0.218), 0px 22.3px 40.2px rgba(0, 0, 0, 0.322),
-      //   0px 100px 180px rgba(0, 0, 0, 0.54); */
-			--elevated-shadow: 0px 8.5px 10px rgba(0, 0, 0, 0.28), 0px 68px 80px rgba(0, 0, 0, 0.56);
-		}
-
-		&.dark {
-			& > :global(section),
-			& > :global(div) {
-				border-radius: inherit;
-				box-shadow:
-					inset 0 0 0 0.9px hsla(var(--system-color-dark-hsl), 0.3),
-					0 0 0 1px hsla(var(--system-color-light-hsl), 0.5),
-					var(--elevated-shadow);
-			}
-		}
+		grid-template-columns: 78px minmax(0, 1fr) 78px;
+		align-items: center;
+		flex: none;
+		height: 42px;
+		padding: 0 8px;
+		border-bottom: 1px solid var(--window-line);
+		background: var(--window-bar);
+		border-radius: inherit;
+		border-end-start-radius: 0;
+		border-end-end-radius: 0;
+		touch-action: none;
+		user-select: none;
 	}
-
-	.tl-container {
-		position: absolute;
-		top: 1rem;
-		left: 1rem;
-
-		/* // Necessary, as `.container` tries to apply shadow on it */
-		box-shadow: none !important;
+	.window:not(.compact) header, .window:not(.compact) strong { cursor: grab; }
+	strong {
+		text-align: center;
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
+	.content {
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		overflow: auto;
+		border-end-start-radius: inherit;
+		border-end-end-radius: inherit;
+	}
+	.resize { position: absolute; z-index: 3; touch-action: none; }
+	.n, .s { left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+	.e, .w { top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+	.n, .ne, .nw { top: 0; }
+	.s, .se, .sw { bottom: 0; }
+	.e, .ne, .se { right: 0; }
+	.w, .nw, .sw { left: 0; }
+	.ne, .nw, .se, .sw { width: 12px; height: 12px; }
+	.nw, .se { cursor: nwse-resize; }
+	.ne, .sw { cursor: nesw-resize; }
 </style>

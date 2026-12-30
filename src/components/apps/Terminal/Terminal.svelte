@@ -71,8 +71,7 @@
 </script>
 
 <section class="terminal">
-	<header class="titlebar app-window-drag-handle">
-		<span class="title">Terminal</span>
+	<header class="titlebar">
 		<span class="status" class:ok={!!selected}>{selected ? computer?.name : 'offline'}</span>
 		<select bind:value={selected} aria-label="Terminal computer" disabled={computers.length === 0} class="computer-select">
 			{#if computers.length === 0}
@@ -124,11 +123,6 @@
 		background-color: hsla(0, 0%, 92%, 0.7);
 		border-bottom: 0.2px solid #0002;
 		color: #1d1d1f;
-	}
-
-	.title {
-		font-size: 0.82rem;
-		font-weight: 600;
 	}
 
 	.status {

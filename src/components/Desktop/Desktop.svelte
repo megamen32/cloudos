@@ -39,6 +39,6 @@
 		width: 100%;
 
 		display: grid;
-		grid-template-rows: auto 1fr auto;
+		grid-template-rows: auto minmax(0, 1fr) auto;
 	}
 </style>
