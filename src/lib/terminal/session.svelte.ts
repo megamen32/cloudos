@@ -1,0 +1,169 @@
+import { untrack } from 'svelte';
+import { connection } from '../../state/connection.svelte.ts';
+import { commandTransport } from '../bezhands/terminal.ts';
+import { appendSnapshot, MAX_HISTORY, MAX_TRANSCRIPT, terminalText, type Receipt } from './command.ts';
+
+type Running = { receipt: Receipt | null; stopping: boolean; preview: string };
+type Session = {
+	cwd: string;
+	running: Running | null;
+	history: string[];
+	// A bounded replay log for a new view, plus the offset of its first character.
+	log: string;
+	offset: number;
+	error: string;
+	readError: string;
+	waiting: boolean;
+};
+
+const sessions = $state<Record<string, Session>>({});
+export const view = $state({ selected: '' });
+const reads = new Set<Session>();
+
+$effect.root(() => {
+	let signedIn = false;
+	$effect(() => {
+		if (connection.status === 'ready') {
+			signedIn = true;
+		} else if (signedIn && connection.status === 'signed_out') {
+			signedIn = false;
+			untrack(() => {
+				view.selected = '';
+				for (const [machine, session] of Object.entries(sessions)) {
+					session.running = null;
+					delete sessions[machine];
+				}
+				try {
+					for (const key of Object.keys(sessionStorage)) {
+						if (typeof key === 'string' && key.startsWith('cloudos:terminal:')) sessionStorage.removeItem(key);
+					}
+				} catch { /* Storage may be disabled. */ }
+			});
+		}
+	});
+});
+
+function storageKey(machine: string) {
+	return `cloudos:terminal:${machine}`;
+}
+
+function recover(machine: string): Pick<Session, 'cwd' | 'running'> {
+	try {
+		const saved = JSON.parse(sessionStorage.getItem(storageKey(machine)) ?? 'null');
+		const receipt = saved?.receipt;
+		return {
+			cwd: typeof saved?.cwd === 'string' ? saved.cwd : '',
+			running: typeof receipt?.id === 'string' && typeof receipt.marker === 'string'
+				? { receipt, stopping: false, preview: '' } : null,
+		};
+	} catch {
+		return { cwd: '', running: null };
+	}
+}
+
+function save(machine: string, session: Session) {
+	try {
+		sessionStorage.setItem(storageKey(machine), JSON.stringify({
+			cwd: session.cwd,
+			receipt: session.running?.receipt ?? null,
+		}));
+	} catch {
+		// In private mode the in-memory session still survives window closure.
+	}
+}
+
+export function sessionFor(machine: string) {
+	return sessions[machine];
+}
+
+function getSession(machine: string) {
+	sessions[machine] ??= {
+		...recover(machine), history: [], log: '', offset: 0, error: '', readError: '', waiting: false,
+	};
+	return sessions[machine];
+}
+
+function write(session: Session, value: string) {
+	if (!value) return;
+	const text = session.log + terminalText(value);
+	const cut = Math.max(0, text.length - MAX_TRANSCRIPT);
+	session.log = text.slice(cut);
+	session.offset += cut;
+}
+
+function message(error: unknown) {
+	return error instanceof Error ? error.message : 'BezHands не отвечает.';
+}
+
+export async function submit(machine: string, command: string) {
+	const session = getSession(machine);
+	if (session.running || !command.trim()) return;
+	session.running = { receipt: null, stopping: false, preview: '' };
+	const running = session.running;
+	session.error = '';
+	session.readError = '';
+	session.history = [...session.history, command].slice(-MAX_HISTORY);
+	if (session.log && !session.log.endsWith('\n')) write(session, '\n');
+	write(session, `$ ${command}\n`);
+	try {
+		const receipt = await commandTransport.start(machine, command, session.cwd, crypto.randomUUID());
+		if (session.running !== running) return;
+		running.receipt = receipt;
+		save(machine, session);
+		if (running.stopping) await stop(machine);
+		await refresh(machine);
+	} catch (error) {
+		if (session.running !== running) return;
+		session.running = null;
+		session.error = message(error);
+	}
+}
+
+export async function stop(machine: string) {
+	const session = getSession(machine);
+	const running = session.running;
+	if (!running) return;
+	running.stopping = true;
+	if (!running.receipt) return;
+	try {
+		await commandTransport.cancel(running.receipt);
+		if (session.running === running) session.error = '';
+	} catch (error) {
+		if (session.running !== running) return;
+		running.stopping = false;
+		session.error = message(error);
+	}
+}
+
+export async function refresh(machine: string) {
+	const session = getSession(machine);
+	const running = session.running;
+	if (!running?.receipt || reads.has(session)) return;
+	reads.add(session);
+	try {
+		const next = await commandTransport.read(running.receipt);
+		if (session.running !== running) return;
+		session.readError = '';
+		if (next.state !== 'lost') {
+			write(session, appendSnapshot(running.preview, next.output, next.state === 'done'));
+		}
+		if (next.state === 'running') {
+			session.waiting = next.waiting;
+			if (next.output) running.preview = next.output;
+			return;
+		}
+		if (next.state === 'done' && next.cwd) session.cwd = next.cwd;
+		if (next.notice) {
+			if (!session.log.endsWith('\n')) write(session, '\n');
+			write(session, next.notice + '\n');
+		}
+		session.waiting = false;
+		session.error = '';
+		session.running = null;
+		save(machine, session);
+	} catch (error) {
+		if (session.running === running) session.readError = message(error);
+	} finally {
+		reads.delete(session);
+	}
+}

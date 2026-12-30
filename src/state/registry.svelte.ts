@@ -7,10 +7,10 @@ import { persisted } from './persisted.svelte';
 
 export type { AppID } from '🍎/lib/site-apps/registry';
 
-type Builtin = { title: string; width: number; height: number };
+type Builtin = { title: string; width: number; height: number; page?: string };
 const builtins: Record<BuiltinID, Builtin> = {
 	browser: { title: 'Браузер', width: 900, height: 610 },
-	terminal: { title: 'Терминал', width: 680, height: 420 },
+	terminal: { title: 'Терминал', page: asset('terminal.html'), width: 680, height: 420 },
 	wallpapers: { title: 'Обои', width: 650, height: 460 },
 	settings: { title: 'Настройки', width: 540, height: 450 },
 };
