@@ -18,7 +18,9 @@
 	let ready = $state(false);
 	let sent: typeof request | null = null;
 	let wait: ReturnType<typeof setTimeout>;
-	const src = $derived(viewerURL(endpoint, location.origin, instance));
+	// The window is created once per address: a later address goes through the viewer.
+	const opened = request.url;
+	const src = $derived(viewerURL(endpoint, location.origin, instance, opened));
 
 	function resetWait() {
 		clearTimeout(wait);
