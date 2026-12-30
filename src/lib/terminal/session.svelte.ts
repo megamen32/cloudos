@@ -105,7 +105,9 @@ export async function submit(machine: string, command: string) {
 		if (!session.running.receipt && session.running.command) command = session.running.command;
 		else return;
 	}
-	const running = session.running ??= { receipt: null, stopping: false, submitting: false, preview: '', command, operation: crypto.randomUUID() };
+	session.running ??= { receipt: null, stopping: false, submitting: false, preview: '', command, operation: crypto.randomUUID() };
+	// Read back Svelte's proxy: the assignment returns the raw object.
+	const running = session.running;
 	if (!running.command) { running.command = command; running.operation = crypto.randomUUID(); }
 	running.submitting = true;
 	save(machine, session);
