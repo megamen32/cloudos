@@ -1,8 +1,7 @@
 <script lang="ts">
 	import CloudIcon from '~icons/mdi/cloud';
 	import { click_outside, focus_outside } from '🍎/actions';
-	import { listComputers } from '🍎/lib/bezhands/client';
-	import { machinesLabel } from '🍎/lib/bezhands/mcp';
+	import MachinesMenu from './MachinesMenu.svelte';
 	import { assistantAddress } from '🍎/lib/assistant/policy';
 	import Ask from '../Assistant/Ask.svelte';
 	import { assistantSettings, getApp } from '🍎/state/registry.svelte';
@@ -13,38 +12,10 @@
 
 	let open = $state(false);
 	let trigger: HTMLButtonElement;
-	/** Machines BezHands sees online; null until it answers. */
-	let online = $state<number | null>(null);
 	const assistant = $derived(assistantAddress(assistantSettings.address));
 	const active = $derived(desktop.active);
 	const maximized = $derived(active && workspace.layout.windows[active]?.placement === 'maximized');
 
-	function count() {
-		let live = true;
-		online = null;
-		void listComputers().then((items) => {
-			if (live) online = items.filter((item) => item.online).length;
-		}).catch(() => { if (live) online = null; });
-		return () => { live = false; };
-	}
-	// Counted when signed in and each time the desk is back in view.
-	$effect(() => {
-		if (connection.status !== 'ready') {
-			online = null;
-			return;
-		}
-		let stop = count();
-		const pull = () => {
-			if (document.visibilityState !== 'visible') return;
-			stop();
-			stop = count();
-		};
-		document.addEventListener('visibilitychange', pull);
-		return () => {
-			stop();
-			document.removeEventListener('visibilitychange', pull);
-		};
-	});
 	const commands = [
 		{ action: 'left', label: 'Поставить слева', key: 'ArrowLeft', hint: '←' },
 		{ action: 'right', label: 'Поставить справа', key: 'ArrowRight', hint: '→' },
@@ -126,10 +97,10 @@
 	{/if}
 	{#if connection.status === 'signed_out'}
 		<button type="button" class="machines" onclick={login} title="Войти в BezHands">Войти в BezHands</button>
+	{:else if connection.status === 'ready'}
+		<MachinesMenu />
 	{:else}
-		<button type="button" class="machines" onclick={openBezHands} title="Открыть BezHands">
-			{online === null ? 'BezHands' : machinesLabel(online, desktop.compact)}
-		</button>
+		<button type="button" class="machines" onclick={openBezHands}>BezHands</button>
 	{/if}
 </div>
 

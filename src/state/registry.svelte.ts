@@ -1,4 +1,5 @@
 import { asset } from '🍎/lib/assets';
+import type { Computer } from '🍎/lib/bezhands/client';
 import type { FirstAddresses } from '🍎/lib/site-apps/first-apps';
 import {
 	addSite, appTitle, dockOrder, moveDock, parseSites, siteID, withoutSite,
@@ -14,6 +15,7 @@ const builtins: Record<BuiltinID, Builtin> = {
 	terminal: { title: 'Терминал', width: 680, height: 420 },
 	wallpapers: { title: 'Обои', width: 650, height: 460 },
 	settings: { title: 'Настройки', width: 540, height: 450 },
+	screen: { title: 'Экран', width: 840, height: 610 },
 };
 
 const saved = persisted('cloudos:site-apps', { sites: {} as Sites });
@@ -25,7 +27,11 @@ export const registry = {
 	get storedOrder() { return deskExtras.dock; },
 };
 
+// Selection belongs to this tab, not to the synchronized or saved desk.
+export const screenSelection = $state({ machine: null as Computer | null });
+
 export function getApp(id: AppID) {
+	if (id === 'screen' && !screenSelection.machine) return null;
 	const site = saved.sites[id];
 	if (site) return { ...site, title: appTitle(site.title), icon: site.icon ?? asset('app-icons/site.svg'), width: 900, height: 610 };
 	if (!Object.hasOwn(builtins, id)) return null;

@@ -1,6 +1,7 @@
-import { getApp, registry, removeSite, saveSite, type AppID } from './registry.svelte';
+import { getApp, registry, removeSite, saveSite, screenSelection, type AppID } from './registry.svelte';
 import { webURL } from '🍎/lib/site-apps/registry';
 import { hubUrl } from '🍎/lib/bezhands/session';
+import type { Computer } from '🍎/lib/bezhands/client';
 import { COMPACT_WIDTH, initialRect, opposite } from '🍎/components/Desktop/Window/geometry';
 import type { Placement, Rect, Side } from '🍎/components/Desktop/Window/geometry';
 import { atSide, updateLayout, visibleWindows } from '🍎/components/Desktop/Window/layout';
@@ -42,6 +43,12 @@ export function openWindow(id: AppID) {
 	dispatch({ type: 'open', id, floating: initialFloating(id) });
 }
 
+export function openScreen(machine: Computer) {
+	if (!machine.online) return;
+	screenSelection.machine = machine;
+	openWindow('screen');
+}
+
 /** BezHands is an app like any site; the first click puts it in the Dock. */
 export function openBezHands() {
 	const hub = webURL(hubUrl());
@@ -51,6 +58,7 @@ export function openBezHands() {
 export function hideWindow(id: AppID, type: 'close' | 'minimize') {
 	if (desktop.picker?.anchor === id) desktop.picker = null;
 	dispatch({ type, id });
+	if (id === 'screen' && type === 'close') screenSelection.machine = null;
 }
 
 export function placeWindow(id: AppID, placement: Placement, floating?: Rect) {

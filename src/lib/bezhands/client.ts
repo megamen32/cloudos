@@ -23,6 +23,7 @@ import {
 	type Computer,
 } from './mcp.ts';
 import { accessToken, hubUrl, refresh } from './session.ts';
+import { screenState, type ScreenPoint } from './screen.ts';
 
 export { BezHandsError, type Computer };
 
@@ -100,9 +101,9 @@ export function connect(): Promise<void> {
 }
 
 /** A tool of the hub itself, named directly. */
-async function hubTool(name: string, args: Record<string, unknown>): Promise<any> {
+async function hubTool(name: string, args: Record<string, unknown>, timeout_ms = 60_000): Promise<any> {
 	await connect();
-	const payload = toolPayload(await rpc('tools/call', { name, arguments: args }));
+	const payload = toolPayload(await rpc('tools/call', { name, arguments: args }, timeout_ms));
 	const failure = toolFailure(payload);
 	if (failure) throw failure;
 	return payload;
@@ -122,6 +123,18 @@ export async function discoverCards(): Promise<unknown[]> {
 
 export async function listComputers(): Promise<Computer[]> {
 	return parseComputers({ servers: await discoverCards() });
+}
+
+type ScreenAction =
+	| { action: 'frame' | 'take' | 'release' }
+	| ({ action: 'click'; frame: string } & ScreenPoint);
+
+/** Never fall back to exec: it retains responses and cannot arbitrate the mouse. */
+export async function desktopScreen(machine: string, session: string, action: ScreenAction) {
+	const payload = await hubTool('desktop_screen', { machine, session, ...action }, 10_000);
+	const result = screenState(payload);
+	if (!result) throw new BezHandsError('failed', 'Не удалось прочитать состояние экрана.');
+	return result;
 }
 
 export async function runCommand(machine: string, cmd: string, cwd = '', timeout = 25): Promise<string> {
