@@ -142,13 +142,15 @@ export async function readFile(machine: string, path: string): Promise<string> {
 
 /**
  * Writes only over the exact text that was read (null: the file must not
- * exist yet). Someone else's change fails with kind 'conflict'.
+ * exist yet). Someone else's change fails with kind 'conflict'. An empty file
+ * cannot be replaced in one call, and delete-then-create could erase a write
+ * that landed in between, so it is refused instead.
  */
 export async function writeFile(machine: string, path: string, text: string, expected: string | null) {
 	const target = fileTarget(machine);
 	if (expected === text) return;
-	if (expected === null || expected === '') {
-		if (expected === '') await targetTool(target, 'file_editor', { action: 'delete', path });
+	if (expected === '') throw new BezHandsError('failed', 'Файл стола пуст. Удалите его на машине стола.');
+	if (expected === null) {
 		await targetTool(target, 'file_editor', { action: 'create', path, content: text });
 		return;
 	}

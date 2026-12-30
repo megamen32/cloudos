@@ -9,6 +9,7 @@ import {
 	parseCallback,
 	parseTokens,
 	redirectUriOf,
+	refreshAnswer,
 	refreshGrant,
 	resourceOf,
 } from './oauth.ts';
@@ -75,6 +76,21 @@ test('tokens and refresh timing', () => {
 	assert.equal(needsRefresh({ access_token: 'a', refresh_token: 'r', expires_at: 200_000 }, 50_000), false);
 	assert.equal(needsRefresh({ access_token: 'a', refresh_token: '', expires_at: 1 }, 50_000), false);
 	assert.equal(needsRefresh({ access_token: 'a', refresh_token: 'r', expires_at: 0 }, 50_000), false);
+});
+
+test('refresh answer: only BezHands refusing the token ends the session', () => {
+	const table: [number, unknown, string][] = [
+		[200, { access_token: 'a', refresh_token: 'r2', expires_in: 10 }, 'tokens'],
+		[400, { error: 'invalid_grant' }, 'refused'],
+		[401, { error: 'invalid_client' }, 'refused'],
+		[200, { error: 'invalid_grant' }, 'refused'],
+		[503, null, 'temporary'],
+		[502, '<html>', 'temporary'],
+		[200, null, 'temporary'],
+	];
+	for (const [status, raw, kind] of table) assert.equal(refreshAnswer(status, raw, 1000, 'r').kind, kind, `${status} ${JSON.stringify(raw)}`);
+	const kept = refreshAnswer(200, { access_token: 'a' }, 1000, 'r');
+	assert.equal(kept.kind === 'tokens' && kept.tokens.refresh_token, 'r');
 });
 
 test('base64url', () => {

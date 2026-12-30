@@ -80,6 +80,14 @@ test('tool payloads', () => {
 		() => execPayload({ status: 'completed', result: { isError: true, content: [{ type: 'text', text: 'no such file' }] } }),
 		(e: any) => e.kind === 'missing',
 	);
+
+	// A refused call stays a failure whatever else the answer carries.
+	const refused: [unknown, string][] = [
+		[{ isError: true, structuredContent: { status: 'ok' } }, 'failed'],
+		[{ isError: true, content: [{ type: 'text', text: '{"status":"ok"}' }] }, 'failed'],
+		[{ isError: true, structuredContent: { status: 'ok' }, content: [{ type: 'text', text: 'not permitted' }] }, 'denied'],
+	];
+	for (const [result, kind] of refused) assert.equal(toolFailure(toolPayload(result))?.kind, kind, JSON.stringify(result));
 });
 
 test('computers', () => {

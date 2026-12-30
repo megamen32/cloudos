@@ -12,6 +12,7 @@ import {
 	parseCallback,
 	parseTokens,
 	redirectUriOf,
+	refreshAnswer,
 	refreshGrant,
 	registrationBody,
 	trimHub,
@@ -128,29 +129,45 @@ export function signOut() {
 	write(localStorage, KEY.tokens, null);
 }
 
-/** Trades the refresh token; false and signed out when BezHands refuses. */
-export async function refresh(): Promise<boolean> {
+let refreshing: Promise<boolean> | null = null;
+
+/** Trades the refresh token once per tab; false and signed out only when BezHands refuses it. */
+export function refresh(): Promise<boolean> {
+	refreshing ??= trade().finally(() => (refreshing = null));
+	return refreshing;
+}
+
+async function trade(): Promise<boolean> {
 	const tokens = read<Tokens>(localStorage, KEY.tokens);
 	const c = read<Client>(localStorage, KEY.client);
 	if (!tokens?.refresh_token || !c) {
 		signOut();
 		return false;
 	}
-	const { status, json } = await form(`${c.hub}/oauth/token`, refreshGrant(c, tokens.refresh_token));
-	const fresh = status === 200 ? parseTokens(json, Date.now(), tokens.refresh_token) : null;
-	if (!fresh) {
+	const sent = tokens.refresh_token;
+	const { status, json } = await form(`${c.hub}/oauth/token`, refreshGrant(c, sent));
+	// The session may have changed while the answer was on its way: a logout or another tab's refresh.
+	const current = read<Tokens>(localStorage, KEY.tokens)?.refresh_token ?? null;
+	if (current !== sent) return current !== null;
+	const answer = refreshAnswer(status, json, Date.now(), sent);
+	if (answer.kind === 'temporary') throw new BezHandsError('network', 'BezHands не отвечает.');
+	if (answer.kind === 'refused') {
 		signOut();
 		return false;
 	}
-	write(localStorage, KEY.tokens, fresh);
+	write(localStorage, KEY.tokens, answer.tokens);
 	return true;
 }
 
 export async function accessToken(): Promise<string> {
-	let tokens = read<Tokens>(localStorage, KEY.tokens);
-	if (tokens && needsRefresh(tokens, Date.now()) && (await refresh())) {
-		tokens = read<Tokens>(localStorage, KEY.tokens);
+	// A token belongs to the hub that issued it and is never sent to another one.
+	if (read<Client>(localStorage, KEY.client)?.hub !== hubUrl()) {
+		signOut();
+		throw new BezHandsError('auth', 'Войдите в BezHands.');
 	}
-	if (!tokens) throw new BezHandsError('auth', 'Войдите в BezHands.');
-	return tokens.access_token;
+	const tokens = read<Tokens>(localStorage, KEY.tokens);
+	if (tokens && needsRefresh(tokens, Date.now())) await refresh();
+	const current = read<Tokens>(localStorage, KEY.tokens);
+	if (!current) throw new BezHandsError('auth', 'Войдите в BezHands.');
+	return current.access_token;
 }

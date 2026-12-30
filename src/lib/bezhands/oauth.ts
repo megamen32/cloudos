@@ -123,6 +123,17 @@ export function needsRefresh(tokens: Tokens, now: number): boolean {
 	return tokens.expires_at > 0 && tokens.expires_at - 60_000 <= now && tokens.refresh_token !== '';
 }
 
+export type RefreshAnswer = { kind: 'tokens'; tokens: Tokens } | { kind: 'refused' } | { kind: 'temporary' };
+
+/** Only BezHands refusing the refresh token ends the session; a fault of the service does not. */
+export function refreshAnswer(status: number, raw: unknown, now: number, previous_refresh = ''): RefreshAnswer {
+	const error = (raw as { error?: unknown } | null)?.error;
+	if (status === 400 || status === 401 || error === 'invalid_grant' || error === 'invalid_client') return { kind: 'refused' };
+	if (status !== 200) return { kind: 'temporary' };
+	const tokens = parseTokens(raw, now, previous_refresh);
+	return tokens ? { kind: 'tokens', tokens } : { kind: 'temporary' };
+}
+
 export function base64url(bytes: Uint8Array): string {
 	let s = '';
 	for (const b of bytes) s += String.fromCharCode(b);

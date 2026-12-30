@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyDesk, mergeDesk, parseDesk, planSync, serializeDesk, type Desk } from './desk.ts';
+import {
+	emptyDesk, mergeDesk, parseDesk, parsePlaces, placesOf, planSync, serializeDesk, withPlaces, type Desk,
+} from './desk.ts';
 
 const desk = (patch: Partial<Desk>): Desk => ({ ...emptyDesk(), ...patch });
 
 test('parse and serialize round trip; broken text is no desk', () => {
-	const d = desk({ rev: 3, wallpaper: 'bay', dock: ['terminal'], layout: { terminal: { x: 1, y: 2, w: 3, h: 4 } } });
+	const d = desk({ rev: 3, wallpaper: 'bay', dock: ['terminal'], layout: { terminal: { x: 1, y: 2, width: 3, height: 4 } } });
 	assert.deepEqual(parseDesk(serializeDesk(d)), d);
 	assert.equal(serializeDesk(d).includes('\n'), false);
 	const table: (string | null)[] = [null, '', '{', '{"v":2,"rev":1}', '{"v":1}'];
@@ -53,4 +55,50 @@ test('joining an existing desk preserves sites added before connecting', () => {
 	assert.deepEqual(planSync(null, desk({ sites }), expected), {
 		action: 'push', desk: { ...remote, sites, rev: 4 }, expected,
 	});
+});
+
+test('until the first sync the file is the truth and edits since choosing the machine stay', () => {
+	const a = desk({ rev: 1, wallpaper: 'dawn', theme: { scheme: 'light', primaryColor: 'blue' } });
+	const a_text = serializeDesk(a);
+	const edited = desk({ wallpaper: 'bay', theme: a.theme });
+	const other = desk({ rev: 2, wallpaper: 'dawn', theme: { scheme: 'dark', primaryColor: 'orange' } });
+	const table: [string, Desk, string, string, string][] = [
+		// name, local, remote text, action, wallpaper of the result
+		['no edit: take the file', desk({ wallpaper: 'dawn', theme: a.theme }), serializeDesk(other), 'pull', 'dawn'],
+		['edit: keep it, the rest comes from the file', edited, serializeDesk(other), 'push', 'bay'],
+		['edit over an unchanged file', edited, a_text, 'push', 'bay'],
+	];
+	for (const [name, local, remote, action, wallpaper] of table) {
+		const plan = planSync(a, local, remote, false);
+		assert.equal(plan.action, action, name);
+		assert.equal(plan.desk.wallpaper, wallpaper, name);
+	}
+	assert.deepEqual(planSync(a, edited, serializeDesk(other), false).desk.theme, other.theme);
+});
+
+test('window places: the desk moves the windows it knows, the rest keep theirs', () => {
+	const layout = {
+		order: ['a', 'b'],
+		windows: {
+			a: { status: 'open', placement: 'floating', floating: { x: 1, y: 2, width: 300, height: 200 } },
+			b: { status: 'open', placement: 'left' },
+		},
+		split: 0.5,
+	};
+	assert.deepEqual(placesOf(layout), { a: { x: 1, y: 2, width: 300, height: 200 } });
+	const moved = withPlaces(layout, { a: { x: 9, y: 8, width: 30, height: 20 }, c: { x: 0, y: 0, width: 10, height: 10 } });
+	assert.deepEqual(moved.windows.a, { status: 'open', placement: 'floating', floating: { x: 9, y: 8, width: 30, height: 20 } });
+	assert.deepEqual(moved.windows.c, { status: 'closed', placement: 'floating', floating: { x: 0, y: 0, width: 10, height: 10 } });
+	assert.deepEqual(moved.windows.b, layout.windows.b);
+	assert.equal(layout.windows.a.floating.x, 1, 'the layout passed in stays as it was');
+	assert.equal(withPlaces(moved, placesOf(moved)), moved, 'same places, same layout');
+
+	const table: [unknown, Record<string, unknown>][] = [
+		[null, {}],
+		[{ a: { x: 1, y: 2, width: 3, height: 4 } }, { a: { x: 1, y: 2, width: 3, height: 4 } }],
+		[{ a: { x: 1, y: 2, width: 0, height: 4 } }, {}],
+		[{ a: { x: '1', y: 2, width: 3, height: 4 } }, {}],
+		[{ a: null, b: 5 }, {}],
+	];
+	for (const [raw, want] of table) assert.deepEqual(parsePlaces(raw), want, JSON.stringify(raw));
 });

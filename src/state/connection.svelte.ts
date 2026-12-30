@@ -5,9 +5,12 @@
 import { colors } from '🍎/configs/theme/colors.config.ts';
 import { wallpapers_config, type WallpaperID } from '🍎/configs/wallpapers/wallpaper.config.ts';
 import { connect, onConnectionFailure, readFile, writeFile, BezHandsError } from '🍎/lib/bezhands/client.ts';
-import { DESK_PATH, mergeDesk, parseDesk, planSync, sameContent, serializeDesk, type Desk } from '🍎/lib/bezhands/desk.ts';
+import {
+	DESK_PATH, mergeDesk, parseDesk, placesOf, planSync, sameContent, serializeDesk, withPlaces, type Desk,
+} from '🍎/lib/bezhands/desk.ts';
 import { completeSignIn, isSignedIn, signIn, signOut } from '🍎/lib/bezhands/session.ts';
-import { applyRegistry, deskExtras, registry } from './registry.svelte';
+import { applyRegistry, registry } from './registry.svelte';
+import { workspace } from './apps.svelte';
 import { preferences } from './preferences.svelte.ts';
 
 export const connection = $state({
@@ -19,6 +22,8 @@ export const connection = $state({
 
 const BASE_KEY = 'cloudos:desk-base';
 let base: Desk | null = parseDesk(localStorage.getItem(BASE_KEY));
+/** This device's desk when it last started talking to the machine, until both sides agree once. */
+let chosen: Desk | null = null;
 
 function remember(desk: Desk | null) {
 	base = desk;
@@ -34,7 +39,7 @@ function localDesk(): Desk {
 		dock: registry.storedOrder ? [...registry.storedOrder] : null,
 		wallpaper: preferences.wallpaper,
 		theme: { scheme: preferences.theme.scheme, primaryColor: preferences.theme.primaryColor },
-		layout: { ...deskExtras.layout },
+		layout: placesOf(workspace.layout),
 	};
 }
 
@@ -45,7 +50,7 @@ function apply(desk: Desk) {
 		preferences.theme = { scheme: t.scheme, primaryColor: t.primaryColor as keyof typeof colors };
 	}
 	applyRegistry(desk.sites, desk.dock);
-	deskExtras.layout = desk.layout;
+	workspace.layout = withPlaces(workspace.layout, desk.layout);
 }
 
 async function readRemote(machine: string): Promise<string | null> {
@@ -72,7 +77,8 @@ export async function syncDesk(): Promise<void> {
 	try {
 		for (let attempt = 0; attempt < 3; attempt++) {
 			const before = localDesk();
-			const plan = planSync(base, before, await readRemote(machine));
+			if (!base && !chosen) chosen = before;
+			const plan = planSync(base ?? chosen, before, await readRemote(machine), base !== null);
 			if (plan.action === 'push') {
 				try {
 					await writeFile(machine, DESK_PATH, serializeDesk(plan.desk), plan.expected);
@@ -107,6 +113,7 @@ export function chooseDeskMachine(machine: string) {
 	localStorage.setItem('cloudos:desk-machine', machine);
 	// The chosen machine's file is the truth; this device's copy joins it.
 	remember(null);
+	chosen = null;
 	void syncDesk();
 }
 

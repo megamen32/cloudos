@@ -1,4 +1,3 @@
-import type { Place } from '🍎/lib/bezhands/desk';
 import { asset } from '🍎/lib/assets';
 import {
 	addSite, dockOrder, moveDock, parseSites, siteID, withoutSite,
@@ -17,7 +16,7 @@ const builtins: Record<BuiltinID, Builtin> = {
 };
 
 const saved = persisted('cloudos:site-apps', { sites: {} as Sites });
-export const deskExtras = persisted('cloudos:desk-extras', { dock: null as string[] | null, layout: {} as Record<string, Place> });
+export const deskExtras = persisted('cloudos:desk-extras', { dock: null as string[] | null });
 saved.sites = parseSites(saved.sites);
 export const registry = {
 	get sites() { return saved.sites; },

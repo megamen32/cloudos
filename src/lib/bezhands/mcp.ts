@@ -93,17 +93,18 @@ export function toolFailure(payload: unknown): BezHandsError | null {
 	return new BezHandsError('failed', message);
 }
 
-/** An MCP tool result to its payload: structuredContent, else parsed text. */
+/** An MCP tool result to its payload: structuredContent, else parsed text. A refused call stays a failure. */
 export function toolPayload(result: unknown): any {
 	const r = result as Record<string, any> | null;
 	if (!r || typeof r !== 'object') return r;
-	if (r.structuredContent !== undefined) return r.structuredContent;
 	const text = Array.isArray(r.content) ? r.content.find((c: any) => c?.type === 'text')?.text : undefined;
+	if (r.isError === true) return { status: 'failed', error: typeof text === 'string' ? text : (r.structuredContent ?? r) };
+	if (r.structuredContent !== undefined) return r.structuredContent;
 	if (typeof text !== 'string') return r;
 	try {
 		return JSON.parse(text);
 	} catch {
-		return r.isError ? { status: 'failed', error: text } : { text };
+		return { text };
 	}
 }
 
