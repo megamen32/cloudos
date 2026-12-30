@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudos
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudos
+  namespace: cloudos
+spec:
+  selector:
+    matchLabels: { app: cloudos }
+  template:
+    metadata:
+      labels: { app: cloudos }
+      annotations:
+        cloudos.io/site-sha256: __SITE_HASH__
+        cloudos.io/defaults-sha256: __DEFAULTS_HASH__
+        cloudos.io/nginx-sha256: __NGINX_HASH__
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: __SERVER_NODE__
+      securityContext:
+        fsGroup: 101
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: unpack
+          image: __NGINX_IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "tar -xzf /bundle/site.tar.gz -C /site"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: bundle, mountPath: /bundle, readOnly: true }
+            - { name: site, mountPath: /site }
+      containers:
+        - name: nginx
+          image: __NGINX_IMAGE__
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8080 }]
+          command: ["nginx", "-c", "/etc/nginx/cloudos/nginx.conf", "-g", "daemon off;"]
+          readinessProbe:
+            httpGet: { path: /index.html, port: http }
+            periodSeconds: 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          volumeMounts:
+            - { name: site, mountPath: /usr/share/nginx/html, readOnly: true }
+            - { name: nginx-config, mountPath: /etc/nginx/cloudos, readOnly: true }
+            - { name: defaults, mountPath: /etc/nginx/defaults, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: bundle
+          configMap: { name: cloudos-site }
+        - name: defaults
+          configMap: { name: cloudos-defaults }
+        - name: nginx-config
+          configMap: { name: cloudos-nginx }
+        - name: site
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 8Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudos
+  namespace: cloudos
+spec:
+  selector: { app: cloudos }
+  ports: [{ name: http, port: 80, targetPort: 8080 }]
+---
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: cloudos
+  namespace: cloudos
+spec:
+  rules:
+    - hosts: [__CLOUDOS_HOST__]
+  scalingMetric:
+    concurrency: { targetValue: 100 }
+  timeouts: { readiness: 60s }
+  target:
+    service: cloudos
+    port: 80
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: cloudos
+  namespace: cloudos
+spec:
+  scaleTargetRef:
+    name: cloudos
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  pollingInterval: 5
+  cooldownPeriod: 900
+  triggers:
+    - type: external-push
+      metadata:
+        scalerAddress: __SCALER_ADDRESS__
+        interceptorRoute: cloudos
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloudos
+  namespace: __KEDA_NAMESPACE__
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: fleet-web
+  tls:
+    - hosts: [__CLOUDOS_HOST__]
+  rules:
+    - host: __CLOUDOS_HOST__
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keda-add-ons-http-interceptor-proxy
+                port:
+                  name: proxy

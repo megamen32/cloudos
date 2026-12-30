@@ -3,8 +3,8 @@ import UnpluginIcons from 'unplugin-icons/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-	// BezHands serves Cloud OS below /cloudos/ on the same origin.
-	base: '/cloudos/',
+	// Cloud OS is served from the origin root.
+	base: '/',
 
 	// Wallpapers stay separate files: an inlined SVG breaks CSS url().
 	build: {

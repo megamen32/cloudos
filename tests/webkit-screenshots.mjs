@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { webkit } from 'playwright';
 
 const output = 'artifacts/webkit';
-const desktop = 'http://127.0.0.1:4173/cloudos/';
+const desktop = process.env.DESKTOP_URL;
 await mkdir(output, { recursive: true });
 const browser = await webkit.launch();
 try {

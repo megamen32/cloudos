@@ -42,9 +42,9 @@ function write(store: Storage, key: string, value: unknown) {
 	else store.setItem(key, JSON.stringify(value));
 }
 
-/** Cloud OS is served by BezHands itself unless a hub address was set. */
+/** The hub is configured by defaults.json or the explicit connection setting. */
 export function hubUrl(): string {
-	return trimHub(localStorage.getItem(KEY.hub) || location.origin);
+	return trimHub(localStorage.getItem(KEY.hub) || '');
 }
 
 export function isSignedIn(): boolean {
