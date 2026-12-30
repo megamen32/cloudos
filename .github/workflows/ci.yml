@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Unit tables of the pure decisions
+        run: node --experimental-strip-types --test src/lib/bezhands/*.test.ts
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build

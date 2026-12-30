@@ -32,5 +32,5 @@
 		"checkJs": true
 	},
 	"include": ["src/**/*.d.ts", "src/**/*.ts", "src/**/*.js", "src/**/*.svelte", "./*.ts"],
-	"exclude": ["node_modules/**/*"]
+	"exclude": ["node_modules/**/*", "src/**/*.test.ts"]
 }

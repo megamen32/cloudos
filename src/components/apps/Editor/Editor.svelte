@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import {
+		BezHandsError,
 		listComputers,
-		readRemoteFile,
-		writeRemoteFile,
-		type CloudComputer,
-	} from '🍎/lib/cloudos-api.ts';
+		readFile,
+		writeFile,
+		type Computer,
+	} from '🍎/lib/bezhands/client.ts';
+	import { connection } from '🍎/state/connection.svelte.ts';
 
 	const {
 		is_being_dragged,
@@ -13,30 +14,27 @@
 		is_being_dragged: boolean;
 	} = $props();
 
-	let computers = $state<CloudComputer[]>([]);
+	let computers = $state<Computer[]>([]);
 	let selected = $state('');
 	let path_input = $state('');
 	let text = $state('');
 	let loaded_path = $state('');
-	let loaded_sha = $state('');
+	/** Exact text the next save replaces; null: the file is new. */
+	let loaded_base = $state<string | null>(null);
 	let dirty = $state(false);
 	let message = $state('');
 	let error = $state('');
 	let working = $state(false);
 	let textarea_el: HTMLTextAreaElement;
 
-	const computer = $derived(computers.find((c) => c.id === selected));
-	const editable = $derived(!!computer?.file_target || !!selected);
-
-	onMount(async () => {
-		try {
-			computers = (await listComputers()).filter(
-				(c) => c.status === 'online' && (c.file_target || c.capabilities.includes('file_transfer')),
-			);
-			selected = computers[0]?.id ?? '';
-		} catch {
-			error = 'Hub unreachable.';
-		}
+	$effect(() => {
+		if (connection.status !== 'ready') return;
+		listComputers()
+			.then((all) => {
+				computers = all.filter((c) => c.online);
+				selected ||= computers[0]?.id ?? '';
+			})
+			.catch((e) => (error = e instanceof Error ? e.message : String(e)));
 	});
 
 	async function open_file() {
@@ -50,16 +48,22 @@
 		message = 'Opening…';
 		working = true;
 		try {
-			const file = await readRemoteFile(selected, path);
-			text = file.text;
-			loaded_path = file.path;
-			loaded_sha = file.sha256;
-			path_input = file.path;
+			text = await readFile(selected, path);
+			loaded_path = path;
+			loaded_base = text;
 			dirty = false;
-			message = `${file.path} · ${file.size} bytes`;
+			message = `${path} · ${new TextEncoder().encode(text).length} байт`;
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
-			message = '';
+			if (e instanceof BezHandsError && e.kind === 'missing') {
+				text = '';
+				loaded_path = path;
+				loaded_base = null;
+				dirty = false;
+				message = `${path} · новый файл`;
+			} else {
+				error = e instanceof Error ? e.message : String(e);
+				message = '';
+			}
 		} finally {
 			working = false;
 		}
@@ -75,12 +79,18 @@
 		message = 'Saving…';
 		working = true;
 		try {
-			const result = await writeRemoteFile(selected, loaded_path, text, loaded_sha);
-			loaded_sha = result.sha256;
-			dirty = false;
-			message = `Saved ${result.path}${result.created ? ' (new file)' : ''} · ${result.sha256.slice(0, 12)}…`;
+			const saved = text;
+			await writeFile(selected, loaded_path, saved, loaded_base);
+			loaded_base = saved;
+			dirty = saved !== text;
+			message = `Сохранено: ${loaded_path}`;
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			error =
+				e instanceof BezHandsError && e.kind === 'conflict'
+					? 'Файл изменили в другом месте. Откройте его заново.'
+					: e instanceof Error
+						? e.message
+						: String(e);
 		} finally {
 			working = false;
 		}
@@ -117,7 +127,7 @@
 		</span>
 		<select bind:value={selected} aria-label="Editor computer" disabled={computers.length === 0} class="computer-select">
 			{#if computers.length === 0}
-				<option value="">No online nodes</option>
+				<option value="">{connection.status === 'ready' ? 'Нет машин в сети' : 'Войдите в «Компьютерах»'}</option>
 			{/if}
 			{#each computers as c (c.id)}
 				<option value={c.id}>{c.name}</option>
@@ -140,7 +150,6 @@
 
 	<footer class="statusbar">
 		<span class="msg">{message || (loaded_path ? loaded_path : '⌘S saves')}</span>
-		<span class="sha">{loaded_sha ? loaded_sha.slice(0, 16) : ''}</span>
 	</footer>
 </section>
 
@@ -263,8 +272,4 @@
 		white-space: nowrap;
 	}
 
-	.sha {
-		font-family: ui-monospace, Menlo, monospace;
-		flex: none;
-	}
 </style>
