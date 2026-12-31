@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -33,3 +34,19 @@ jobs:
         with: { name: webkit-screenshots, path: artifacts/webkit, retention-days: 5 }
       - name: The whole build stays under 2 MB
         run: test "$(du -sk dist | cut -f1)" -lt 2048
+      - name: Hand the checked build to GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
+        uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+
+  # The desk is only static files: Pages serves exactly the build checked above.
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
