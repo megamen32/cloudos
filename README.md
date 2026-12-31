@@ -66,9 +66,11 @@ pnpm build    # dist/
 
 Макет: [docs/maket/index.html](docs/maket/index.html). План: [docs/PLAN.md](docs/PLAN.md).
 
-## Развёртывание в Kubernetes
+## Установка
 
-Сборка манифеста, обновление и откат: [`deploy/k3s/README.md`](deploy/k3s/README.md).
+В настройках репозитория включите GitHub Pages: **Settings → Pages → Build and deployment → Source: GitHub Actions**. При желании укажите свой адрес. Откройте опубликованный адрес стола, в «Настройки» укажите адрес BezHands и войдите.
+
+Дом-браузер и сайты, которым нужен вход, открываются, когда стол опубликован на поддомене того же домена, что и BezHands (например, стол на `desk.example.com`, BezHands на `example.com`).
 
 ## Лицензия
 
