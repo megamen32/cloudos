@@ -4,11 +4,12 @@
 
 import { colors } from '🍎/configs/theme/colors.config.ts';
 import { wallpapers_config, type WallpaperID } from '🍎/configs/wallpapers/wallpaper.config.ts';
-import { connect, discoverCards, onConnectionFailure, readFile, writeFile, BezHandsError } from '🍎/lib/bezhands/client.ts';
+import { connect, discoverCards, forgetConnection, onConnectionFailure, readFile, writeFile, BezHandsError } from '🍎/lib/bezhands/client.ts';
 import {
 	DESK_PATH, mergeDesk, parseDesk, placesOf, planSync, sameContent, serializeDesk, withPlaces, type Desk,
 } from '🍎/lib/bezhands/desk.ts';
-import { completeSignIn, hubUrl, isSignedIn, signIn, signOut } from '🍎/lib/bezhands/session.ts';
+import { completeSignIn, hubUrl, isSignedIn, signIn, signOut, storeHub } from '🍎/lib/bezhands/session.ts';
+import { hubAddress } from '🍎/lib/bezhands/address.ts';
 import { knownAddresses } from '🍎/lib/site-apps/first-apps';
 import { applyRegistry, firstApps, registry } from './registry.svelte';
 import { openWindow, workspace } from './apps.svelte';
@@ -17,6 +18,9 @@ import { preferences } from './preferences.svelte.ts';
 export const connection = $state({
 	status: 'signed_out' as 'signed_out' | 'ready' | 'update',
 	message: '',
+	hub: hubUrl(),
+	prompt: false,
+	busy: false,
 	desk_machine: localStorage.getItem('cloudos:desk-machine') ?? '',
 	desk_message: '',
 });
@@ -69,7 +73,9 @@ let again = false;
 /** Pull the file, merge this device's change, write over the exact text read. */
 export async function syncDesk(): Promise<void> {
 	const machine = connection.desk_machine;
-	if (!machine || connection.status !== 'ready') return;
+	const hub = connection.hub;
+	const current = () => connection.hub === hub && connection.desk_machine === machine && connection.status === 'ready';
+	if (!machine || !current()) return;
 	if (syncing) {
 		again = true;
 		return;
@@ -79,7 +85,9 @@ export async function syncDesk(): Promise<void> {
 		for (let attempt = 0; attempt < 3; attempt++) {
 			const before = localDesk();
 			if (!base && !chosen) chosen = before;
-			const plan = planSync(base ?? chosen, before, await readRemote(machine), base !== null);
+			const remote = await readRemote(machine);
+			if (!current()) return;
+			const plan = planSync(base ?? chosen, before, remote, base !== null);
 			if (plan.action === 'push') {
 				try {
 					await writeFile(machine, DESK_PATH, serializeDesk(plan.desk), plan.expected);
@@ -89,7 +97,7 @@ export async function syncDesk(): Promise<void> {
 					throw e;
 				}
 			}
-			if (connection.desk_machine !== machine || connection.status !== 'ready') return;
+			if (!current()) return;
 			const latest = localDesk();
 			const applied = mergeDesk(before, latest, plan.desk);
 			if (!sameContent(latest, applied)) apply(applied);
@@ -99,7 +107,7 @@ export async function syncDesk(): Promise<void> {
 		}
 		connection.desk_message = 'Стол меняют с другого устройства, повторим позже.';
 	} catch (e) {
-		connection.desk_message = e instanceof Error ? e.message : String(e);
+		if (current()) connection.desk_message = e instanceof Error ? e.message : String(e);
 	} finally {
 		syncing = false;
 		if (again) {
@@ -118,13 +126,49 @@ export function chooseDeskMachine(machine: string) {
 	void syncDesk();
 }
 
+const BAD_ADDRESS = 'Введите адрес BezHands, например hub.example.';
+
+export function changeHub(value: string, required = false): string {
+	const hub = hubAddress(value);
+	if (!hub && (required || value.trim())) return BAD_ADDRESS;
+	if (hub !== hubUrl()) {
+		logout();
+		connection.desk_machine = '';
+		connection.desk_message = '';
+		localStorage.removeItem('cloudos:desk-machine');
+		remember(null);
+		chosen = null;
+		firstApps.known = {};
+	}
+	storeHub(hub);
+	connection.hub = hub;
+	return '';
+}
+
 export function login() {
+	if (connection.message) connection.prompt = true;
+	else void beginLogin();
+}
+
+export async function beginLogin() {
+	if (connection.busy) return;
+	connection.busy = true;
 	connection.message = '';
-	signIn().catch((e) => (connection.message = e instanceof Error ? e.message : String(e)));
+	const hub = connection.hub;
+	try {
+		if (await signIn() === 'address') connection.prompt = true;
+	} catch (e) {
+		if (connection.hub !== hub) return;
+		connection.message = e instanceof Error ? e.message : 'Не удалось войти в BezHands.';
+		connection.prompt = true;
+	} finally {
+		connection.busy = false;
+	}
 }
 
 export function logout() {
 	signOut();
+	forgetConnection();
 	connection.status = 'signed_out';
 	connection.message = '';
 }
@@ -141,12 +185,17 @@ export async function startConnection() {
 	if (!isSignedIn()) return;
 	connection.status = 'ready';
 	try {
+		const hub = hubUrl();
 		await connect();
+		if (connection.hub !== hub || connection.status !== 'ready') return;
 		void syncDesk();
 		if (!firstApps.done) {
 			// BezHands is asked for the apps' addresses; whatever it did not state, a person types.
-			firstApps.known = knownAddresses(await discoverCards().catch(() => []), hubUrl());
-			if (connection.status === 'ready' && !firstApps.done) openWindow('settings');
+			const cards = await discoverCards().catch(() => []);
+			if (connection.hub === hub && connection.status === 'ready' && !firstApps.done) {
+				firstApps.known = knownAddresses(cards, hub);
+				openWindow('settings');
+			}
 		}
 	} catch (e) {
 		if (connection.status === 'ready') connection.message = e instanceof Error ? e.message : String(e);

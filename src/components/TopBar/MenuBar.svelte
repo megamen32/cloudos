@@ -125,7 +125,7 @@
 		{#key assistant.address}<Ask address={assistant} />{/key}
 	{/if}
 	{#if connection.status === 'signed_out'}
-		<button type="button" class="machines" onclick={login} title="Войти в BezHands">Войти в BezHands</button>
+		<button type="button" class="machines" onclick={login} disabled={connection.busy} title="Войти в BezHands">Войти в BezHands</button>
 	{:else}
 		<button type="button" class="machines" onclick={openBezHands} title="Открыть BezHands">
 			{online === null ? 'BezHands' : machinesLabel(online, desktop.compact)}

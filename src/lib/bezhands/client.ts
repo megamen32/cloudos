@@ -28,6 +28,12 @@ export { BezHandsError, type Computer };
 type Listener = (error: BezHandsError) => void;
 const listeners = new Set<Listener>();
 let ready: Promise<void> | null = null;
+let revision = 0;
+
+export function forgetConnection() {
+	revision++;
+	ready = null;
+}
 
 /** Connection state follows auth and version failures from any app. */
 export function onConnectionFailure(fn: Listener): () => void {
@@ -46,10 +52,16 @@ function fail(error: BezHandsError): never {
 let next_id = 1;
 
 export async function rpc(method: string, params: unknown, timeout_ms = 60_000, retry = true): Promise<any> {
-	const token = await accessToken().catch((e) => fail(e));
+	const hub = hubUrl();
+	const before = revision;
+	function checkConnection() {
+		if (before !== revision || hub !== hubUrl()) throw new BezHandsError('auth', 'Подключение изменилось.');
+	}
+	const token = await accessToken().catch((e) => { checkConnection(); return fail(e); });
+	checkConnection();
 	let res: Response;
 	try {
-		res = await fetch(`${hubUrl()}/mcp`, {
+		res = await fetch(`${hub}/mcp`, {
 			method: 'POST',
 			headers: {
 				Authorization: `Bearer ${token}`,
@@ -62,10 +74,16 @@ export async function rpc(method: string, params: unknown, timeout_ms = 60_000, 
 	} catch {
 		throw new BezHandsError('network', 'BezHands не отвечает.');
 	}
-	if (res.status === 401 && retry && (await refresh())) return rpc(method, params, timeout_ms, false);
+	checkConnection();
+	if (res.status === 401 && retry) {
+		const renewed = await refresh();
+		checkConnection();
+		if (renewed) return rpc(method, params, timeout_ms, false);
+	}
 	const http = httpFailure(res.status);
 	if (http) fail(http);
 	const msg = parseRpcText(await res.text(), res.headers.get('content-type') ?? '');
+	checkConnection();
 	if (!msg) throw new BezHandsError('failed', 'Непонятный ответ BezHands.');
 	if (msg.error) fail(rpcFailure(msg.error));
 	return msg.result;
@@ -73,6 +91,7 @@ export async function rpc(method: string, params: unknown, timeout_ms = 60_000, 
 
 /** initialize once per sign-in: checks the BezHands build. */
 export function connect(): Promise<void> {
+	const before = revision;
 	ready ??= rpc('initialize', {
 		protocolVersion: MCP_PROTOCOL,
 		capabilities: {},
@@ -90,7 +109,7 @@ export function connect(): Promise<void> {
 			}
 		},
 		(error) => {
-			ready = null;
+			if (before === revision) ready = null;
 			throw error;
 		},
 	);
