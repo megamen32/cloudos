@@ -19,6 +19,13 @@
 		else connection.prompt = false;
 	}
 
+	/** A second Escape closes the dialog past `cancel`: the state has to follow. */
+	function closed() {
+		if (!open || dialog.open) return;
+		setup.offer = null;
+		connection.prompt = false;
+	}
+
 	function cancel(event: Event) {
 		event.preventDefault();
 		dismiss();
@@ -27,7 +34,7 @@
 
 <svelte:window onhashchange={takeSetupLink} />
 
-<dialog bind:this={dialog} oncancel={cancel} aria-labelledby="connect-title">
+<dialog bind:this={dialog} oncancel={cancel} onclose={closed} aria-labelledby="connect-title">
 	<div class="content">
 		<h2 id="connect-title">{setup.offer ? 'Настройка стола' : 'Подключение к BezHands'}</h2>
 		{#if setup.offer}

@@ -74,7 +74,7 @@ let again = false;
 export async function syncDesk(): Promise<void> {
 	const machine = connection.desk_machine;
 	const hub = connection.hub;
-	const current = () => connection.hub === hub && connection.desk_machine === machine && connection.status === 'ready';
+	const current = () => connection.hub === hub && hubUrl() === hub && connection.desk_machine === machine && connection.status === 'ready';
 	if (!machine || !current()) return;
 	if (syncing) {
 		again = true;
@@ -181,7 +181,10 @@ onConnectionFailure((e) => {
 /** Called once at start: finishes a sign-in redirect and checks the hub. */
 export async function startConnection() {
 	const done = await completeSignIn().catch((e) => ({ ok: false as const, message: String(e?.message ?? e) }));
-	if (done && 'message' in done) connection.message = done.message;
+	if (done && 'message' in done) {
+		connection.message = done.message;
+		connection.prompt = true;
+	}
 	if (!isSignedIn()) return;
 	connection.status = 'ready';
 	try {
