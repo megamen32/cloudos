@@ -45,9 +45,9 @@
 
 <style>
 	.item { display: grid; position: relative; justify-items: center; flex: 0 0 max-content; min-width: 60px; }
-	.launch { display: flex; position: relative; width: max-content; max-width: 112px; height: 62px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 4px 9px; border-radius: 8px; cursor: pointer; }
+	.launch { display: flex; position: relative; width: max-content; max-width: 144px; height: 62px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 4px 9px; border-radius: 8px; cursor: pointer; }
 	img { width: 36px; height: 36px; object-fit: contain; }
-	span { width: max-content; max-width: 104px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	span { width: max-content; max-width: 136px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.launch::after { content: ''; position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; }
 	.launch.running::after { opacity: 1; }
 	.reorder { position: absolute; z-index: 20; bottom: 100%; left: 50%; transform: translateX(-50%); display: flex; padding: 3px; border-radius: 9px; background: var(--window-surface); box-shadow: 0 4px 16px #0004; }
