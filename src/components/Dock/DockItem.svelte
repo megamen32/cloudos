@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { getApp, registry, reorderDock } from '🍎/state/registry.svelte';
 	import { asset } from '🍎/lib/assets';
 	import { deleteSiteWindow, desktop, openWindow, workspace, type AppID } from '🍎/state/apps.svelte';
@@ -11,6 +12,11 @@
 	let failedIcon = $state('');
 	let menu = $state(false);
 	let hold: ReturnType<typeof setTimeout>;
+	let item_el = $state<HTMLDivElement>();
+
+	onMount(() => {
+		requestAnimationFrame(() => item_el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+	});
 	const status = $derived(workspace.layout.windows[appId]?.status);
 	const running = $derived(status === 'open' || status === 'minimized');
 	function move(offset: -1 | 1) { reorderDock(appId, offset); menu = false; }
@@ -23,7 +29,7 @@
 	function cancelHold() { clearTimeout(hold); }
 </script>
 
-<div class="item" role="listitem" data-dock-app={appId} draggable="true"
+<div bind:this={item_el} class="item" role="listitem" data-dock-app={appId} draggable="true"
 	ondragstart={(event) => event.dataTransfer?.setData('text/cloudos-app', appId)}
 	oncontextmenu={(event) => { event.preventDefault(); menu = !menu; }}
 	onpointerdown={(event) => { if (event.pointerType === 'touch') startHold(); }}
