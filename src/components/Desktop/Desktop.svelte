@@ -1,5 +1,6 @@
 <script>
 	import Dock from '../Dock/Dock.svelte';
+	import ConnectionDialog from './ConnectionDialog.svelte';
 	import TopBar from '../TopBar/TopBar.svelte';
 	import Wallpaper from '../apps/WallpaperApp/Wallpaper.svelte';
 	import WindowsArea from './Window/WindowsArea.svelte';
@@ -23,6 +24,7 @@
 	</main>
 
 	<Wallpaper />
+	<ConnectionDialog />
 </div>
 
 <style>

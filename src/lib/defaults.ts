@@ -1,4 +1,6 @@
 import { assistantAddress } from './assistant/policy.ts';
+import { hubAddress } from './bezhands/address.ts';
+import { base64url, redirectUriOf } from './bezhands/oauth.ts';
 import { addSite, pageMetadata, type Page, type Sites } from './site-apps/registry.ts';
 
 export type DeskDefaults = {
@@ -12,7 +14,7 @@ export type DeskDefaults = {
 export function parseDefaults(input: unknown): DeskDefaults | null {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
 	const raw = input as Record<string, unknown>;
-	const hub = pageMetadata({ url: raw.hub, title: 'BezHands' })?.url ?? '';
+	const hub = hubAddress(raw.hub);
 	const browser = pageMetadata({ url: raw.browser, title: 'Браузер' })?.url ?? '';
 	const assistant = assistantAddress(raw.assistant)?.address ?? '';
 	const apps = Array.isArray(raw.apps) ? raw.apps.flatMap((item) => {
@@ -30,6 +32,31 @@ export function parseDefaults(input: unknown): DeskDefaults | null {
 export function decodeDefaults(text: string | null): DeskDefaults | null {
 	if (text === null) return null;
 	try { return parseDefaults(JSON.parse(text)); } catch { return null; }
+}
+
+const SETUP = '#setup=';
+
+/** No offer for an ordinary fragment; an invalid offer still has to be removed. */
+export function readSetupLink(href: string): { clean: string; defaults: DeskDefaults | null } | null {
+	const url = new URL(href);
+	if (!url.hash.startsWith(SETUP)) return null;
+	const payload = url.hash.slice(SETUP.length);
+	url.hash = '';
+	let defaults: DeskDefaults | null = null;
+	if (/^[A-Za-z0-9_-]+$/.test(payload)) {
+		try {
+			const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+			defaults = decodeDefaults(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+		} catch { /* Invalid base64url or UTF-8. */ }
+	}
+	return { clean: url.href, defaults: defaults?.hub ? defaults : null };
+}
+
+/** Export only public configuration fields, not session, OAuth or machine state. */
+export function setupLink(href: string, settings: DeskDefaults): string | null {
+	const defaults = parseDefaults(settings);
+	if (!defaults?.hub) return null;
+	return redirectUriOf(href) + SETUP + base64url(new TextEncoder().encode(JSON.stringify(defaults)));
 }
 
 export function addressWithDefault(saved: string | null, fallback: string): string {

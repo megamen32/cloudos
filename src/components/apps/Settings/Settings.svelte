@@ -1,10 +1,28 @@
 <script lang="ts">
+	import HubAddress from './HubAddress.svelte';
+	import { currentSetupLink } from '🍎/state/defaults.svelte';
 	import { listComputers, type Computer } from '🍎/lib/bezhands/client';
 	import { chosenPages, offerRows, type OfferRow } from '🍎/lib/site-apps/first-apps';
 	import { browserEndpoint } from '🍎/lib/site-apps/frame';
 	import { chooseDeskMachine, connection, login, logout } from '🍎/state/connection.svelte';
 	import { assistantAddress } from '🍎/lib/assistant/policy';
 	import { assistantSettings, browserSettings, firstApps, registry, saveSite } from '🍎/state/registry.svelte';
+
+	let copyMessage = $state('');
+
+	async function copySetup() {
+		const link = currentSetupLink();
+		if (!link) {
+			copyMessage = 'Сначала сохраните адрес BezHands.';
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(link);
+			copyMessage = 'Ссылка скопирована.';
+		} catch {
+			copyMessage = 'Не удалось скопировать ссылку.';
+		}
+	}
 
 	let assistant = $state('');
 	let assistantMessage = $state('');
@@ -68,6 +86,11 @@
 </script>
 
 <div class="settings">
+	<HubAddress />
+	<div class="copy">
+		<button type="button" onclick={copySetup}>Скопировать ссылку для другого устройства</button>
+		{#if copyMessage}<p role="status">{copyMessage}</p>{/if}
+	</div>
 	{#if notice}<p role="status">{notice}</p>{/if}
 
 	{#if !firstApps.done && connection.status === 'ready'}
@@ -125,15 +148,15 @@
 			{#if loadError}<p role="alert">{loadError}</p>{/if}
 			{#if connection.desk_message}<p role="status">{connection.desk_message}</p>{/if}
 		{:else if connection.status === 'signed_out'}
-			<button onclick={login}>Войти</button>
+			<button onclick={login} disabled={connection.busy}>Войти</button>
 		{/if}
-		{#if connection.message}<p role="status">{connection.message}</p>{/if}
+		{#if connection.status !== 'signed_out' && connection.message}<p role="status">{connection.message}</p>{/if}
 	</section>
 </div>
 
 <style>
 	.settings { display: grid; align-content: start; gap: 18px; padding: 14px; }
-	form, section { display: grid; gap: 7px; justify-items: start; }
+	form, section, .copy { display: grid; gap: 7px; justify-items: start; }
 	section { padding-top: 12px; border-top: 1px solid var(--window-line); }
 	.offer { width: 100%; padding-bottom: 12px; border-bottom: 1px solid var(--window-line); }
 	h2, label { font-size: .95rem; font-weight: 600; }
