@@ -131,7 +131,7 @@ const BAD_ADDRESS = 'Введите адрес BezHands, например hub.ex
 export function changeHub(value: string, required = false): string {
 	const hub = hubAddress(value);
 	if (!hub && (required || value.trim())) return BAD_ADDRESS;
-	if (hub !== hubUrl()) {
+	if (hub !== hubUrl() || hub !== connection.hub) {
 		logout();
 		connection.desk_machine = '';
 		connection.desk_message = '';
