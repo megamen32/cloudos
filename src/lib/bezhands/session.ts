@@ -15,12 +15,12 @@ import {
 	refreshAnswer,
 	refreshGrant,
 	registrationBody,
-	trimHub,
 	type Client,
 	type Pending,
 	type Tokens,
 } from './oauth.ts';
 import { BezHandsError } from './mcp.ts';
+import { hubAddress } from './address.ts';
 
 const KEY = {
 	hub: 'cloudos:hub',
@@ -44,11 +44,20 @@ function write(store: Storage, key: string, value: unknown) {
 
 /** The hub is configured by defaults.json or the explicit connection setting. */
 export function hubUrl(): string {
-	return trimHub(localStorage.getItem(KEY.hub) || '');
+	return hubAddress(localStorage.getItem(KEY.hub));
 }
 
 export function isSignedIn(): boolean {
-	return read<Tokens>(localStorage, KEY.tokens) !== null;
+	return read<Client>(localStorage, KEY.client)?.hub === hubUrl() &&
+		read<Tokens>(localStorage, KEY.tokens) !== null;
+}
+
+export function hasStoredHub(): boolean {
+	return localStorage.getItem(KEY.hub) !== null;
+}
+
+export function storeHub(hub: string) {
+	localStorage.setItem(KEY.hub, hub);
 }
 
 async function form(url: string, body: Record<string, string>): Promise<{ status: number; json: any }> {
@@ -84,9 +93,7 @@ async function client(hub: string, redirect_uri: string): Promise<Client> {
 	if (!res.ok || typeof json?.client_id !== 'string') {
 		throw new BezHandsError('failed', json?.error_description || 'BezHands не принял подключение.');
 	}
-	const fresh = { hub, redirect_uri, client_id: json.client_id };
-	write(localStorage, KEY.client, fresh);
-	return fresh;
+	return { hub, redirect_uri, client_id: json.client_id };
 }
 
 function random(bytes: number): string {
@@ -98,13 +105,21 @@ async function challengeOf(verifier: string): Promise<string> {
 	return base64url(new Uint8Array(digest));
 }
 
-/** Leaves the page for the BezHands consent screen. */
-export async function signIn(): Promise<void> {
+let revision = 0;
+
+/** Request an address before networking, or leave for the BezHands consent screen. */
+export async function signIn(): Promise<'address' | 'started' | 'cancelled'> {
 	const hub = hubUrl();
+	if (!hub) return 'address';
+	const before = revision;
 	const c = await client(hub, redirectUriOf(location.href));
 	const pending: Pending = { state: random(16), verifier: random(32), hub, redirect_uri: c.redirect_uri };
+	const challenge = await challengeOf(pending.verifier);
+	if (before !== revision || hub !== hubUrl()) return 'cancelled';
+	write(localStorage, KEY.client, c);
 	write(sessionStorage, KEY.pending, pending);
-	location.assign(authorizeUrl(c, pending, await challengeOf(pending.verifier)));
+	location.assign(authorizeUrl(c, pending, challenge));
+	return 'started';
 }
 
 /** Finishes a sign-in when the page is the redirect back; null otherwise. */
@@ -116,8 +131,10 @@ export async function completeSignIn(): Promise<{ ok: true } | { ok: false; mess
 	write(sessionStorage, KEY.pending, null);
 	if (cb.kind === 'error') return { ok: false, message: cb.message };
 	const c = read<Client>(localStorage, KEY.client);
-	if (!c || c.hub !== pending.hub) return { ok: false, message: 'Вход устарел. Попробуйте ещё раз.' };
+	if (!c || c.hub !== pending.hub || c.hub !== hubUrl()) return { ok: false, message: 'Вход устарел. Попробуйте ещё раз.' };
+	const before = revision;
 	const { json } = await form(`${c.hub}/oauth/token`, codeGrant(c, cb.code, pending.verifier));
+	if (before !== revision || c.hub !== hubUrl()) return null;
 	const tokens = parseTokens(json, Date.now());
 	if (!tokens) return { ok: false, message: json?.error_description || 'BezHands не выдал доступ.' };
 	write(localStorage, KEY.tokens, tokens);
@@ -126,7 +143,9 @@ export async function completeSignIn(): Promise<{ ok: true } | { ok: false; mess
 
 /** Forgets this device's access; the connection itself is revoked in the panel. */
 export function signOut() {
+	revision++;
 	write(localStorage, KEY.tokens, null);
+	write(sessionStorage, KEY.pending, null);
 }
 
 let refreshing: Promise<boolean> | null = null;
@@ -140,15 +159,16 @@ export function refresh(): Promise<boolean> {
 async function trade(): Promise<boolean> {
 	const tokens = read<Tokens>(localStorage, KEY.tokens);
 	const c = read<Client>(localStorage, KEY.client);
-	if (!tokens?.refresh_token || !c) {
+	if (!tokens?.refresh_token || !c || c.hub !== hubUrl()) {
 		signOut();
 		return false;
 	}
+	const before = revision;
 	const sent = tokens.refresh_token;
 	const { status, json } = await form(`${c.hub}/oauth/token`, refreshGrant(c, sent));
 	// The session may have changed while the answer was on its way: a logout or another tab's refresh.
 	const current = read<Tokens>(localStorage, KEY.tokens)?.refresh_token ?? null;
-	if (current !== sent) return current !== null;
+	if (before !== revision || current !== sent || c.hub !== hubUrl()) return current !== null;
 	const answer = refreshAnswer(status, json, Date.now(), sent);
 	if (answer.kind === 'temporary') throw new BezHandsError('network', 'BezHands не отвечает.');
 	if (answer.kind === 'refused') {

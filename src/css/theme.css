@@ -1,5 +1,8 @@
 body,
 body[data-theme='light'] {
+	--window-surface: #fbf9fa;
+	--window-bar: #f0eef0;
+	--window-line: #25202b25;
 	/* // Primary */
 	--system-color-primary: hsl(211, 100%, 50%);
 	--system-color-primary-hsl: 211, 100%, 50%;
@@ -67,6 +70,9 @@ body[data-theme='light'] {
 }
 
 body.dark {
+	--window-surface: #23202a;
+	--window-bar: #31303a;
+	--window-line: #f7efff36;
 	/* // Primary */
 	--system-color-primary: #0a85ff;
 	--system-color-primary-hsl: 210, 100%, 52%;

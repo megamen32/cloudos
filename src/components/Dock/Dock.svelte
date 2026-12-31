@@ -36,6 +36,7 @@
 	.apps::-webkit-scrollbar { display: none; }
 	.apps :global([data-dock-app]) { flex: 0 0 auto; }
 	.divider { align-self: stretch; width: 1px; min-height: 48px; margin: 0 2px; background: hsla(var(--system-color-dark-hsl), .22); }
-	.add { flex: 0 0 66px; display: grid; justify-items: center; align-content: end; gap: 1px; min-height: 62px; padding: 3px 0 9px; border-radius: 8px; font-size: 11px; cursor: pointer; }
-	@media (max-width: 760px) { .dock-container { padding: 4px 6px max(4px, env(safe-area-inset-bottom)); } .dock { width: 100%; border-radius: 12px; gap: 5px; } .apps { flex: 1 1 auto; } .add { flex-basis: 62px; } }
+	/* A width, not a flex-basis: WebKit leaves the basis out of the Dock's max-content. */
+	.add { flex: none; width: 66px; display: grid; justify-items: center; align-content: end; gap: 1px; min-height: 62px; padding: 3px 0 9px; border-radius: 8px; font-size: 11px; cursor: pointer; }
+	@media (max-width: 760px) { .dock-container { padding: 4px 6px max(4px, env(safe-area-inset-bottom)); } .dock { width: 100%; border-radius: 12px; gap: 5px; } .apps { flex: 1 1 auto; } .add { width: 62px; } }
 </style>

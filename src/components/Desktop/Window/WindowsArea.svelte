@@ -131,14 +131,6 @@
 		min-width: 0;
 		min-height: 0;
 		overflow: clip;
-		--window-surface: #fbf9fa;
-		--window-bar: #f0eef0;
-		--window-line: #25202b25;
-	}
-	:global(body.dark) #windows-area {
-		--window-surface: #23202a;
-		--window-bar: #31303a;
-		--window-line: #f7efff36;
 	}
 	.preview {
 		position: absolute;
