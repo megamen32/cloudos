@@ -24,8 +24,17 @@ jobs:
       - run: pnpm build
       - name: Install WebKit for visual checks
         run: pnpm exec playwright install --with-deps webkit
-      - name: Check nginx responses and desktop layouts in WebKit
-        run: deploy/k3s/check-nginx.sh dist
+      - name: Serve the built desktop and check it in WebKit
+        run: |
+          pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/cloudos-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node tests/preview-smoke.mjs
+          DESKTOP_URL=http://127.0.0.1:4173/ node tests/webkit-screenshots.mjs
       - name: Keep the build so that it can be opened in a real browser
         uses: actions/upload-artifact@v4
         with: { name: dist, path: dist, retention-days: 5 }
