@@ -18,5 +18,6 @@ async function checkPage(path) {
 await checkPage('/');
 await checkPage('/terminal.html');
 const defaults = await fetch(new URL('defaults.json', base));
-assert.equal(defaults.status, 404, 'defaults.json is optional');
-console.log('Vite Preview serves desktop, terminal, and assets; missing defaults.json is harmless.');
+assert.equal(defaults.status, 200, 'Vite Preview may serve the SPA fallback for an optional file');
+assert.match(defaults.headers.get('content-type') ?? '', /text\/html/, 'missing defaults.json must not be a JSON response');
+console.log('Vite Preview serves desktop, terminal, and assets; the missing defaults.json falls back harmlessly.');
